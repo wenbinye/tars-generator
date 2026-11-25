@@ -1,0 +1,17 @@
+module demo
+{
+    interface Hello
+    {
+        // 查询用户
+        /**
+         * 查询用户
+         *
+         * 根据用户 ID 查询
+         * @param int $uid 用户 ID
+         * @param map<string, string> tags 标签
+         * @throws DemoException 1011400 "调用失败"
+         * @deprecated use findV2
+         */
+        string find(int uid, map<string, string> tags);
+    };
+};

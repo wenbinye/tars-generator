@@ -216,4 +216,26 @@ DOC);
         $this->assertSame('删除数据表同步配置', $lines[0]);
         $this->assertSame('@tars-param int $id', $lines[1]);
     }
+
+    public function testSummaryOnOpeningLine(): void
+    {
+        $docBlock = DocBlock::create("/** 员工 DTO\n * 用于传递员工数据。\n */");
+
+        $this->assertSame('员工 DTO', $docBlock->getSummary());
+    }
+
+    public function testSummaryAndDescription(): void
+    {
+        $docBlock = DocBlock::create("/**\n * 摘要\n *\n * 详细描述\n */");
+
+        $this->assertSame('摘要', $docBlock->getSummary());
+        $this->assertSame('详细描述', $docBlock->getDescription());
+    }
+
+    public function testUnmodeledTagIsKept(): void
+    {
+        $docBlock = DocBlock::create('/** @deprecated use bar */');
+
+        $this->assertSame(['@deprecated use bar'], iterator_to_array($docBlock));
+    }
 }

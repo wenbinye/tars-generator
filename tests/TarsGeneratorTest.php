@@ -183,6 +183,39 @@ class TarsGeneratorTest extends TestCase
 
 
 
+    public function testDocBlockMetadata(): void
+    {
+        $file = __DIR__.'/fixtures/docblock-metadata.tars';
+        $generator = new TarsGenerator($this->createContext(protocol: GeneratorConfig::PROTOCOL_JSONRPC)->withFile($file));
+        $generator->generate();
+
+        $codes = $this->generateStrategy->getCodes();
+        $this->assertCount(1, $codes);
+        $code = (string) array_values($codes)[0];
+
+        // 行注释之后的 /** */ 仍应被识别
+        $this->assertStringContainsString('查询用户', $code);
+        $this->assertStringContainsString('根据用户 ID 查询', $code);
+        // @param 支持 $ 前缀与含空格的泛型
+        $this->assertStringContainsString('@param int $uid 用户 ID', $code);
+        $this->assertStringContainsString('@param array<string, string> $tags 标签', $code);
+        // 未建模的标签应保留
+        $this->assertStringContainsString('@throws \\DemoException 1011400 "调用失败"', $code);
+        $this->assertStringContainsString('@deprecated use findV2', $code);
+    }
+
+    public function testByteFieldDefaultValue(): void
+    {
+        $file = __DIR__.'/fixtures/byte_field.tars';
+        $generator = new TarsGenerator($this->createContext(protocol: GeneratorConfig::PROTOCOL_JSONRPC)->withFile($file));
+        $generator->generate();
+
+        $codes = $this->generateStrategy->getCodes();
+        $this->assertCount(1, $codes);
+        $code = (string) array_values($codes)[0];
+        $this->assertStringContainsString('public int $b = 0;', $code);
+    }
+
     public function testVectorByteTars()
     {
         $file = __DIR__.'/fixtures/vector_byte.tars';

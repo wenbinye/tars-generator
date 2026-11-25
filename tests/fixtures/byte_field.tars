@@ -1,0 +1,7 @@
+module test
+{
+    struct S
+    {
+        0 require byte b;
+    };
+};

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace tars\domain;
 
-use kuiper\jsonrpc\core\BinaryString;
+use kuiper\serializer\BinaryString;
 use tars\GeneratorConfig;
 use tars\parse\Context\VectorTypeContext;
 use tars\TarsGeneratorContext;

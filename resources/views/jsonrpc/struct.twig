@@ -19,9 +19,9 @@ use OpenApi\Attributes as OA;
 #[OA\Schema]
 {% endif %}
 {% if struct.hasDescription %}
-    /**
-     * {{ struct.description | escape }}
-     */
+/**
+ * {{ struct.description | escape }}
+ */
 {% endif %}
 final class {{ className }}
 {

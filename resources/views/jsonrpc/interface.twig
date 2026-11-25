@@ -12,12 +12,12 @@ declare(strict_types=1);
 namespace {{ namespace }};
 
 {% if servant %}
-use kuiper\jsonrpc\attribute\JsonRpcService;
+use kuiper\rpc\attribute\RpcService;
 {% else %}
-use kuiper\jsonrpc\attribute\JsonRpcClient;
+use kuiper\rpc\attribute\RpcClient;
 {% endif %}
 
-#[{% if servant %}JsonRpcService(service: "{{ servantName }}"){% else %}JsonRpcClient(service: "{{ simpleServantName }}", ns: "{{ serverName }}"){% endif %}]
+#[{% if servant %}RpcService(service: "{{ servantName }}"){% else %}RpcClient(service: "{{ simpleServantName }}", ns: "{{ serverName }}"){% endif %}]
 interface {{ className }}
 {
 {% for operation in interface.operations %}

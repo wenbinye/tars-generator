@@ -24,6 +24,7 @@ use tars\parse\TarsLexer;
 use tars\parse\TarsParser;
 use Twig\Environment;
 use Twig\Loader\FilesystemLoader;
+use Webmozart\Assert\Assert;
 
 class TarsGenerateCommand extends Command
 {
@@ -210,7 +211,10 @@ class TarsGenerateCommand extends Command
         $options = [];
         $configJson = sprintf('%s/%s/config.json', $projectPath, self::TARS_FILE_PATH);
         if (file_exists($configJson)) {
-            $options = json_decode(file_get_contents($configJson), true, 512, JSON_THROW_ON_ERROR);
+            $content = file_get_contents($configJson);
+            Assert::string($content);
+            $options = json_decode($content, true, 512, JSON_THROW_ON_ERROR);
+            Assert::isArray($options);
         }
 
         return $options;

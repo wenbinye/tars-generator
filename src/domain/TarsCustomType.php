@@ -24,8 +24,10 @@ class TarsCustomType implements TarsType
         }
         $identifier = $customType->Identifier();
         Assert::notNull($identifier);
+        $name = $identifier->getText();
+        Assert::notNull($name);
 
-        return new self($identifier->getText());
+        return new self($name);
     }
 
     public function __toString(): string

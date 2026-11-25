@@ -25,7 +25,7 @@ Supports both **TARS** and **JSON-RPC** protocols with optional OpenAPI 3.0 anno
 
 ## Requirements
 
-- PHP >= 7.4
+- PHP >= 8.2
 - [Composer](https://getcomposer.org/)
 
 ---

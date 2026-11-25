@@ -8,7 +8,7 @@ use ArrayIterator;
 use Iterator;
 
 /**
- * @template DocBlock<int, string|null>
+ * @implements Iterator<int, string|null>
  */
 class DocBlock implements Iterator
 {
@@ -31,14 +31,14 @@ class DocBlock implements Iterator
     {
         $lines = [];
         $rawLines = explode("\n", $docBlock);
-        $first = trim($rawLines[0] ?? '');
+        $first = trim($rawLines[0]);
         $isSingleLine = str_starts_with($first, '/**') && 1 === count($rawLines);
 
         if ($isSingleLine) {
             // Single-line docblock: /** description */
-            if (preg_match('#^/\*\*\s*(.+?)\s*\*/$#s', $docBlock, $m) !== false) {
+            if (1 === preg_match('#^/\*\*\s*(.+?)\s*\*/$#s', $docBlock, $m)) {
                 $content = trim($m[1]);
-                if ($content !== '' && !str_starts_with($content, '@')) {
+                if ('' !== $content && !str_starts_with($content, '@')) {
                     $lines[] = $content;
                 }
             }
@@ -47,18 +47,18 @@ class DocBlock implements Iterator
             foreach ($rawLines as $idx => $rawLine) {
                 $line = trim($rawLine);
                 // Skip opening /** marker
-                if ($idx === 0 && str_starts_with($first, '/**')) {
+                if (0 === $idx && str_starts_with($first, '/**')) {
                     // Extract content after /** on the first line if any (e.g. /** summary line)
-                    if (preg_match('#^/\*\*\s*\*(.+)$#', $rawLine, $m) !== false && isset($m[1])) {
+                    if (false !== preg_match('#^/\*\*\s*\*(.+)$#', $rawLine, $m) && isset($m[1])) {
                         $trimmed = trim($m[1], '* ');
-                        if ($trimmed !== '' && !str_starts_with($trimmed, '@')) {
+                        if ('' !== $trimmed && !str_starts_with($trimmed, '@')) {
                             $lines[] = $trimmed;
                         }
                     }
                     continue;
                 }
                 // Skip closing */ marker
-                if ($line === '*/') {
+                if ('*/' === $line) {
                     continue;
                 }
                 // Strip trailing */ from content lines (can happen when lexer merges tokens)
@@ -66,10 +66,10 @@ class DocBlock implements Iterator
                 if (str_ends_with($line, '*/')) {
                     $line = substr($line, 0, -2);
                 } elseif (str_ends_with($line, '*\/')) {
-                    $line = substr($line, 0, -3) . '/';
+                    $line = substr($line, 0, -3).'/';
                 }
                 $line = trim($line, '* ');
-                if ($line === '*/') {
+                if ('*/' === $line) {
                     continue;
                 }
                 // Normalize @var/@return/@param, strip leading *
@@ -81,10 +81,7 @@ class DocBlock implements Iterator
         return new self(new ArrayIterator($lines));
     }
 
-    /**
-     * @return mixed
-     */
-    public function current(): mixed
+    public function current(): ?string
     {
         return $this->lines->current();
     }
@@ -94,10 +91,7 @@ class DocBlock implements Iterator
         $this->lines->next();
     }
 
-    /**
-     * @return bool|float|int|string|null
-     */
-    public function key(): mixed
+    public function key(): int
     {
         return $this->lines->key();
     }
@@ -122,6 +116,7 @@ class DocBlock implements Iterator
                 return $line;
             }
         }
+
         return null;
     }
 
@@ -147,6 +142,7 @@ class DocBlock implements Iterator
                 $lines[] = $line;
             }
         }
+
         return implode("\n", $lines);
     }
 
@@ -174,6 +170,7 @@ class DocBlock implements Iterator
                 ];
             }
         }
+
         return $throws;
     }
 }

@@ -12,7 +12,11 @@ parameters:
   excludePaths:
     analyse:
       - src/parse
-  checkMissingIterableValueType: false
-  checkGenericClassInNonGenericObjectType: false
   ignoreErrors:
      - '#Construct empty\(\) is not allowed. Use more strict comparison#'
+     # PHPStan 2 移除了 checkMissingIterableValueType 开关，这里保持原先关闭该检查的行为
+     - identifier: missingType.iterableValue
+     # kuiper/serializer 只作为生成代码的目标类引用，生成器本身不依赖它
+     -
+       message: '#^Class kuiper\\serializer\\BinaryString not found\.$#'
+       path: src/domain/TarsVectorType.php

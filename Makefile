@@ -5,7 +5,11 @@
 ## Keywords: 
 ## X-URL: 
 
+# ANTLR 工具版本必须与 antlr/antlr4-php-runtime 匹配（0.10.0 -> 4.13.2）
+ANTLR ?= antlr4
+
 gen:
-	cd src/parse && antlr4 -Dlanguage=PHP -package tars\\parse Tars.g4
+	cd src/parse && $(ANTLR) -Dlanguage=PHP -package tars\\parse Tars.g4
+	./vendor/bin/php-cs-fixer fix src/parse --config=.php-cs-fixer.dist.php
 
 .PHONY: gen

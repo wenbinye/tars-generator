@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace tars;
 
+use Antlr\Antlr4\Runtime\ParserRuleContext;
 use Antlr\Antlr4\Runtime\Token;
 use Antlr\Antlr4\Runtime\Tree\TerminalNode;
 use tars\domain\TarsModule;
@@ -35,12 +36,15 @@ class TarsMergeListener extends TarsBaseListener
             } elseif ($child instanceof DefinitionContext) {
                 Assert::greaterThan($i, 1);
                 $prev = $context->getChild($i - 1);
-                $leftText = $this->getTextBetween($prev instanceof TerminalNode ? $prev->getSymbol() : $prev->getStop(), $child->getStart());
+                Assert::notNull($prev);
+                $prevToken = $prev instanceof TerminalNode ? $prev->getSymbol() : ($prev instanceof ParserRuleContext ? $prev->getStop() : null);
+                $leftText = $this->getTextBetween($prevToken, $child->getStart());
                 $next = $context->getChild($i + 1);
                 $rightText = '';
                 if ($next instanceof TerminalNode) {
                     $rightText = $this->getTextBetween($child->getStop(), $next->getSymbol());
                 }
+                Assert::notNull($module);
                 $module->addDefinition($leftText, $child, $rightText);
             }
         }

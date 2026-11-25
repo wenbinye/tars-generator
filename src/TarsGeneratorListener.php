@@ -127,7 +127,7 @@ class TarsGeneratorListener extends TarsBaseListener
             if (str_starts_with(trim($rawDoc), '/**')) {
                 $docBlock = DocBlock::create($rawDoc);
                 $summary = $docBlock->getSummary();
-                if (null !== $summary && $summary !== '') {
+                if (null !== $summary && '' !== $summary) {
                     $struct->setDescription($summary);
                 }
             }
@@ -164,7 +164,7 @@ class TarsGeneratorListener extends TarsBaseListener
             if (str_starts_with(trim($rawDoc), '/**')) {
                 $docBlock = DocBlock::create($rawDoc);
                 $summary = $docBlock->getSummary();
-                if (null !== $summary && $summary !== '') {
+                if (null !== $summary && '' !== $summary) {
                     $field->setDescription($summary);
                 }
             }
@@ -179,7 +179,9 @@ class TarsGeneratorListener extends TarsBaseListener
         if (null !== $defaultValue) {
             return $defaultValue;
         }
-        if ('require' === $context->fieldRequire()->getText()) {
+        $fieldRequire = $context->fieldRequire();
+        Assert::notNull($fieldRequire);
+        if ('require' === $fieldRequire->getText()) {
             return $type->getDefaultValue();
         }
 
@@ -227,14 +229,14 @@ class TarsGeneratorListener extends TarsBaseListener
         // Use [^\S\n]+ instead of \s+ for word separators to avoid matching newlines
         // Also strip trailing */ from the description (can appear when lexer merges tokens)
         $paramDescriptions = [];
-        if (preg_match_all('/@param[^\S\n]+\S+[^\S\n]+(\w+)[^\S\n]+([^\n]*)/', $rawDoc, $matches, PREG_SET_ORDER) !== false) {
+        if (false !== preg_match_all('/@param[^\S\n]+\S+[^\S\n]+(\w+)[^\S\n]+([^\n]*)/', $rawDoc, $matches, PREG_SET_ORDER)) {
             foreach ($matches as $m) {
                 $desc = trim($m[2]);
                 // Strip trailing */ or *\/ that may be left on the line
                 if (str_ends_with($desc, '*/')) {
                     $desc = substr($desc, 0, -2);
                 } elseif (str_ends_with($desc, '*\/')) {
-                    $desc = substr($desc, 0, -3) . '/';
+                    $desc = substr($desc, 0, -3).'/';
                 }
                 $paramDescriptions[$m[1]] = trim($desc);
             }
@@ -256,7 +258,7 @@ class TarsGeneratorListener extends TarsBaseListener
         $throws = $docBlock->getThrows();
         foreach ($throws as &$t) {
             if (!str_starts_with($t['class'], '\\')) {
-                $t['class'] = '\\' . $t['class'];
+                $t['class'] = '\\'.$t['class'];
             }
         }
         $operation->setThrows($throws);

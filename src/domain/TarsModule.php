@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace tars\domain;
 
+use Antlr\Antlr4\Runtime\ParserRuleContext;
 use Antlr\Antlr4\Runtime\RuleContext;
 use Antlr\Antlr4\Runtime\Tree\TerminalNode;
 use tars\parse\Context\ConstDefContext;
@@ -50,8 +51,10 @@ class TarsModule
     {
         $definition = $item[1];
         Assert::isInstanceOf($definition, DefinitionContext::class);
+        $child = $definition->getChild(0);
+        Assert::notNull($child);
 
-        return self::DEFINITION_INDEX[get_class($definition->getChild(0))];
+        return self::DEFINITION_INDEX[get_class($child)];
     }
 
     private function sortDefinitions(): array
@@ -76,13 +79,16 @@ class TarsModule
                     $text .= $this->ruleContextToText($child);
                 }
             }
-            if ($i + 1 < $count) {
+            if (null !== $child && $i + 1 < $count) {
                 $next = $context->getChild($i + 1);
-                $stop = $child instanceof TerminalNode ? $child->getSymbol() : $child->getStop();
-                $start = $next instanceof TerminalNode ? $next->getSymbol() : $next->getStart();
+                Assert::notNull($next);
+                $stop = $child instanceof TerminalNode ? $child->getSymbol() : ($child instanceof ParserRuleContext ? $child->getStop() : null);
+                $start = $next instanceof TerminalNode ? $next->getSymbol() : ($next instanceof ParserRuleContext ? $next->getStart() : null);
                 Assert::notNull($stop);
                 Assert::notNull($start);
-                $text .= $stop->getInputStream()->getText($stop->getStopIndex() + 1, $start->getStartIndex() - 1);
+                $input = $stop->getInputStream();
+                Assert::notNull($input);
+                $text .= $input->getText($stop->getStopIndex() + 1, $start->getStartIndex() - 1);
             }
         }
 

@@ -3,121 +3,121 @@
 declare(strict_types=1);
 
 /*
- * Generated from src/parse/Tars.g4 by ANTLR 4.10.1
+ * Generated from Tars.g4 by ANTLR 4.13.2
  */
 
 namespace tars\parse;
 
-    use Antlr\Antlr4\Runtime\Atn\ATN;
-    use Antlr\Antlr4\Runtime\Atn\ATNDeserializer;
-    use Antlr\Antlr4\Runtime\Atn\LexerATNSimulator;
-    use Antlr\Antlr4\Runtime\CharStream;
-    use Antlr\Antlr4\Runtime\Dfa\DFA;
-    use Antlr\Antlr4\Runtime\Lexer;
-    use Antlr\Antlr4\Runtime\PredictionContexts\PredictionContextCache;
-    use Antlr\Antlr4\Runtime\RuntimeMetaData;
-    use Antlr\Antlr4\Runtime\Vocabulary;
-    use Antlr\Antlr4\Runtime\VocabularyImpl;
+use Antlr\Antlr4\Runtime\Atn\ATN;
+use Antlr\Antlr4\Runtime\Atn\ATNDeserializer;
+use Antlr\Antlr4\Runtime\Atn\LexerATNSimulator;
+use Antlr\Antlr4\Runtime\CharStream;
+use Antlr\Antlr4\Runtime\Dfa\DFA;
+use Antlr\Antlr4\Runtime\Lexer;
+use Antlr\Antlr4\Runtime\PredictionContexts\PredictionContextCache;
+use Antlr\Antlr4\Runtime\RuntimeMetaData;
+use Antlr\Antlr4\Runtime\Vocabulary;
+use Antlr\Antlr4\Runtime\VocabularyImpl;
 
-    final class TarsLexer extends Lexer
-    {
-        public const T__0 = 1;
-        public const T__1 = 2;
-        public const T__2 = 3;
-        public const T__3 = 4;
-        public const T__4 = 5;
-        public const T__5 = 6;
-        public const T__6 = 7;
-        public const T__7 = 8;
-        public const T__8 = 9;
-        public const T__9 = 10;
-        public const T__10 = 11;
-        public const T__11 = 12;
-        public const T__12 = 13;
-        public const T__13 = 14;
-        public const T__14 = 15;
-        public const T__15 = 16;
-        public const T__16 = 17;
-        public const T__17 = 18;
-        public const T__18 = 19;
-        public const T__19 = 20;
-        public const T__20 = 21;
-        public const T__21 = 22;
-        public const T__22 = 23;
-        public const T__23 = 24;
-        public const T__24 = 25;
-        public const T__25 = 26;
-        public const T__26 = 27;
-        public const T__27 = 28;
-        public const T__28 = 29;
-        public const T__29 = 30;
-        public const T__30 = 31;
-        public const T__31 = 32;
-        public const T__32 = 33;
-        public const T__33 = 34;
-        public const T__34 = 35;
-        public const T__35 = 36;
-        public const T__36 = 37;
-        public const Identifier = 38;
-        public const Int = 39;
-        public const Float = 40;
-        public const String = 41;
-        public const LineComment = 42;
-        public const BlockComment = 43;
-        public const WS = 44;
+final class TarsLexer extends Lexer
+{
+    public const T__0 = 1;
+    public const T__1 = 2;
+    public const T__2 = 3;
+    public const T__3 = 4;
+    public const T__4 = 5;
+    public const T__5 = 6;
+    public const T__6 = 7;
+    public const T__7 = 8;
+    public const T__8 = 9;
+    public const T__9 = 10;
+    public const T__10 = 11;
+    public const T__11 = 12;
+    public const T__12 = 13;
+    public const T__13 = 14;
+    public const T__14 = 15;
+    public const T__15 = 16;
+    public const T__16 = 17;
+    public const T__17 = 18;
+    public const T__18 = 19;
+    public const T__19 = 20;
+    public const T__20 = 21;
+    public const T__21 = 22;
+    public const T__22 = 23;
+    public const T__23 = 24;
+    public const T__24 = 25;
+    public const T__25 = 26;
+    public const T__26 = 27;
+    public const T__27 = 28;
+    public const T__28 = 29;
+    public const T__29 = 30;
+    public const T__30 = 31;
+    public const T__31 = 32;
+    public const T__32 = 33;
+    public const T__33 = 34;
+    public const T__34 = 35;
+    public const T__35 = 36;
+    public const T__36 = 37;
+    public const Identifier = 38;
+    public const Int = 39;
+    public const Float = 40;
+    public const String = 41;
+    public const LineComment = 42;
+    public const BlockComment = 43;
+    public const WS = 44;
 
-        /**
-         * @var array<string>
-         */
-        public const CHANNEL_NAMES = [
-            'DEFAULT_TOKEN_CHANNEL', 'HIDDEN',
-        ];
+    /**
+     * @var array<string>
+     */
+    public const CHANNEL_NAMES = [
+        'DEFAULT_TOKEN_CHANNEL', 'HIDDEN',
+    ];
 
-        /**
-         * @var array<string>
-         */
-        public const MODE_NAMES = [
-            'DEFAULT_MODE',
-        ];
+    /**
+     * @var array<string>
+     */
+    public const MODE_NAMES = [
+        'DEFAULT_MODE',
+    ];
 
-        /**
-         * @var array<string>
-         */
-        public const RULE_NAMES = [
-            'T__0', 'T__1', 'T__2', 'T__3', 'T__4', 'T__5', 'T__6', 'T__7', 'T__8',
-            'T__9', 'T__10', 'T__11', 'T__12', 'T__13', 'T__14', 'T__15', 'T__16',
-            'T__17', 'T__18', 'T__19', 'T__20', 'T__21', 'T__22', 'T__23', 'T__24',
-            'T__25', 'T__26', 'T__27', 'T__28', 'T__29', 'T__30', 'T__31', 'T__32',
-            'T__33', 'T__34', 'T__35', 'T__36', 'Identifier', 'Identifier_Letter',
-            'Digit', 'Number', 'Int', 'Float', 'String', 'ESC', 'LineComment', 'BlockComment',
-            'WS',
-        ];
+    /**
+     * @var array<string>
+     */
+    public const RULE_NAMES = [
+        'T__0', 'T__1', 'T__2', 'T__3', 'T__4', 'T__5', 'T__6', 'T__7', 'T__8',
+        'T__9', 'T__10', 'T__11', 'T__12', 'T__13', 'T__14', 'T__15', 'T__16',
+        'T__17', 'T__18', 'T__19', 'T__20', 'T__21', 'T__22', 'T__23', 'T__24',
+        'T__25', 'T__26', 'T__27', 'T__28', 'T__29', 'T__30', 'T__31', 'T__32',
+        'T__33', 'T__34', 'T__35', 'T__36', 'Identifier', 'Identifier_Letter',
+        'Digit', 'Number', 'Int', 'Float', 'String', 'ESC', 'LineComment', 'BlockComment',
+        'WS',
+    ];
 
-        /**
-         * @var array<string|null>
-         */
-        private const LITERAL_NAMES = [
-            null, "'#include'", "'module'", "'{'", "'}'", "';'", "'const'", "'='",
-            "'enum'", "','", "'struct'", "'require'", "'optional'", "'interface'",
-            "'('", "')'", "'out'", "'routekey'", "'key'", "'['", "']'", "'vector'",
-            "'<'", "'>'", "'map'", "'.'", "'void'", "'bool'", "'byte'", "'unsigned byte'",
-            "'short'", "'unsigned short'", "'int'", "'unsigned int'", "'long'",
-            "'float'", "'double'", "'string'",
-        ];
+    /**
+     * @var array<string|null>
+     */
+    private const LITERAL_NAMES = [
+        null, "'#include'", "'module'", "'{'", "'}'", "';'", "'const'", "'='",
+        "'enum'", "','", "'struct'", "'require'", "'optional'", "'interface'",
+        "'('", "')'", "'out'", "'routekey'", "'key'", "'['", "']'", "'vector'",
+        "'<'", "'>'", "'map'", "'.'", "'void'", "'bool'", "'byte'", "'unsigned byte'",
+        "'short'", "'unsigned short'", "'int'", "'unsigned int'", "'long'",
+        "'float'", "'double'", "'string'",
+    ];
 
-        /**
-         * @var array<string>
-         */
-        private const SYMBOLIC_NAMES = [
-            null, null, null, null, null, null, null, null, null, null, null,
-            null, null, null, null, null, null, null, null, null, null, null,
-            null, null, null, null, null, null, null, null, null, null, null,
-            null, null, null, null, null, 'Identifier', 'Int', 'Float', 'String',
-            'LineComment', 'BlockComment', 'WS',
-        ];
+    /**
+     * @var array<string>
+     */
+    private const SYMBOLIC_NAMES = [
+        null, null, null, null, null, null, null, null, null, null, null,
+        null, null, null, null, null, null, null, null, null, null, null,
+        null, null, null, null, null, null, null, null, null, null, null,
+        null, null, null, null, null, 'Identifier', 'Int', 'Float', 'String',
+        'LineComment', 'BlockComment', 'WS',
+    ];
 
-        private const SERIALIZED_ATN =
-            [4, 0, 44, 383, 6, -1, 2, 0, 7, 0, 2, 1, 7, 1, 2, 2, 7, 2, 2, 3, 7, 3,
+    private const SERIALIZED_ATN =
+        [4, 0, 44, 383, 6, -1, 2, 0, 7, 0, 2, 1, 7, 1, 2, 2, 7, 2, 2, 3, 7, 3,
             2, 4, 7, 4, 2, 5, 7, 5, 2, 6, 7, 6, 2, 7, 7, 7, 2, 8, 7, 8, 2, 9,
             7, 9, 2, 10, 7, 10, 2, 11, 7, 11, 2, 12, 7, 12, 2, 13, 7, 13, 2, 14,
             7, 14, 2, 15, 7, 15, 2, 16, 7, 16, 2, 17, 7, 17, 2, 18, 7, 18, 2,
@@ -295,85 +295,85 @@ namespace tars\parse;
             7, 2, 0, 0, 377, 376, 1, 0, 0, 0, 378, 379, 1, 0, 0, 0, 379, 377,
             1, 0, 0, 0, 379, 380, 1, 0, 0, 0, 380, 381, 1, 0, 0, 0, 381, 382,
             6, 47, 1, 0, 382, 96, 1, 0, 0, 0, 12, 0, 305, 307, 317, 322, 327,
-            333, 339, 341, 355, 368, 379, 2, 0, 1, 0, 6, 0, 0, ];
-        protected static $atn;
-        protected static $decisionToDFA;
-        protected static $sharedContextCache;
+            333, 339, 341, 355, 368, 379, 2, 0, 1, 0, 6, 0, 0];
+    protected static $atn;
+    protected static $decisionToDFA;
+    protected static $sharedContextCache;
 
-        public function __construct(CharStream $input)
-        {
-            parent::__construct($input);
+    public function __construct(CharStream $input)
+    {
+        parent::__construct($input);
 
-            self::initialize();
+        self::initialize();
 
-            $this->interp = new LexerATNSimulator($this, self::$atn, self::$decisionToDFA, self::$sharedContextCache);
-        }
-
-        private static function initialize(): void
-        {
-            if (null !== self::$atn) {
-                return;
-            }
-
-            RuntimeMetaData::checkVersion('4.10.1', RuntimeMetaData::VERSION);
-
-            $atn = (new ATNDeserializer())->deserialize(self::SERIALIZED_ATN);
-
-            $decisionToDFA = [];
-            for ($i = 0, $count = $atn->getNumberOfDecisions(); $i < $count; ++$i) {
-                $decisionToDFA[] = new DFA($atn->getDecisionState($i), $i);
-            }
-
-            self::$atn = $atn;
-            self::$decisionToDFA = $decisionToDFA;
-            self::$sharedContextCache = new PredictionContextCache();
-        }
-
-        public static function vocabulary(): Vocabulary
-        {
-            static $vocabulary;
-
-            return $vocabulary = $vocabulary ?? new VocabularyImpl(self::LITERAL_NAMES, self::SYMBOLIC_NAMES);
-        }
-
-        public function getGrammarFileName(): string
-        {
-            return 'Tars.g4';
-        }
-
-        public function getRuleNames(): array
-        {
-            return self::RULE_NAMES;
-        }
-
-        public function getSerializedATN(): array
-        {
-            return self::SERIALIZED_ATN;
-        }
-
-        /**
-         * @return array<string>
-         */
-        public function getChannelNames(): array
-        {
-            return self::CHANNEL_NAMES;
-        }
-
-        /**
-         * @return array<string>
-         */
-        public function getModeNames(): array
-        {
-            return self::MODE_NAMES;
-        }
-
-        public function getATN(): ATN
-        {
-            return self::$atn;
-        }
-
-        public function getVocabulary(): Vocabulary
-        {
-            return self::vocabulary();
-        }
+        $this->interp = new LexerATNSimulator($this, self::$atn, self::$decisionToDFA, self::$sharedContextCache);
     }
+
+    private static function initialize(): void
+    {
+        if (null !== self::$atn) {
+            return;
+        }
+
+        RuntimeMetaData::checkVersion('4.13.2', RuntimeMetaData::VERSION);
+
+        $atn = (new ATNDeserializer())->deserialize(self::SERIALIZED_ATN);
+
+        $decisionToDFA = [];
+        for ($i = 0, $count = $atn->getNumberOfDecisions(); $i < $count; ++$i) {
+            $decisionToDFA[] = new DFA($atn->getDecisionState($i), $i);
+        }
+
+        self::$atn = $atn;
+        self::$decisionToDFA = $decisionToDFA;
+        self::$sharedContextCache = new PredictionContextCache();
+    }
+
+    public static function vocabulary(): Vocabulary
+    {
+        static $vocabulary;
+
+        return $vocabulary = $vocabulary ?? new VocabularyImpl(self::LITERAL_NAMES, self::SYMBOLIC_NAMES);
+    }
+
+    public function getGrammarFileName(): string
+    {
+        return 'Tars.g4';
+    }
+
+    public function getRuleNames(): array
+    {
+        return self::RULE_NAMES;
+    }
+
+    public function getSerializedATN(): array
+    {
+        return self::SERIALIZED_ATN;
+    }
+
+    /**
+     * @return array<string>
+     */
+    public function getChannelNames(): array
+    {
+        return self::CHANNEL_NAMES;
+    }
+
+    /**
+     * @return array<string>
+     */
+    public function getModeNames(): array
+    {
+        return self::MODE_NAMES;
+    }
+
+    public function getATN(): ATN
+    {
+        return self::$atn;
+    }
+
+    public function getVocabulary(): Vocabulary
+    {
+        return self::vocabulary();
+    }
+}

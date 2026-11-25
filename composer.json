@@ -7,19 +7,19 @@
         "tars-gen"
     ],
     "require": {
-        "php": ">=8.1",
+        "php": ">=8.2",
         "ext-json": "*",
-        "antlr/antlr4-php-runtime": "^0.7",
+        "antlr/antlr4-php-runtime": "^0.10",
         "symfony/console": "^6.0 || ^7.0",
-        "twig/twig": "^3.2",
-        "webmozart/assert": "^1.11"
+        "twig/twig": "^3.31",
+        "webmozart/assert": "^2.5"
     },
     "require-dev": {
-        "phpstan/extension-installer": "^1.0",
-        "phpstan/phpstan": "^1.0",
-        "phpstan/phpstan-strict-rules": "^1.0",
-        "phpstan/phpstan-webmozart-assert": "^1.0",
-        "phpunit/phpunit": "^9.0",
+        "phpstan/extension-installer": "^1.4",
+        "phpstan/phpstan": "^2.3",
+        "phpstan/phpstan-strict-rules": "^2.1",
+        "phpstan/phpstan-webmozart-assert": "^2.0",
+        "phpunit/phpunit": "^11.5",
         "roave/security-advisories": "dev-latest",
         "winwin/composer-phpcs-plugin": "^0.4"
     },

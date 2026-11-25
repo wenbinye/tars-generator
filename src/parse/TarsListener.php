@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * Generated from src/parse/Tars.g4 by ANTLR 4.10.1
+ * Generated from Tars.g4 by ANTLR 4.13.2
  */
 
 namespace tars\parse;

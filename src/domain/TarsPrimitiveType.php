@@ -31,13 +31,14 @@ class TarsPrimitiveType implements TarsType
         'int' => 'type: "integer", format: "int32"',
         'short' => 'type: "integer", format: "int32"',
         'long' => 'type: "integer", format: "int64"',
-        'double' => 'type: "number", format: "float"',
-        'float' => 'type: "number", format: "double"',
+        'double' => 'type: "number", format: "double"',
+        'float' => 'type: "number", format: "float"',
         'string' => 'type: "string"',
     ];
 
     private const DEFAULT_VALUE = [
         'bool' => 'false',
+        'byte' => '0',
         'int' => '0',
         'short' => '0',
         'long' => '0',

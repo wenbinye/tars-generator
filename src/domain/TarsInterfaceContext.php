@@ -75,9 +75,12 @@ class TarsInterfaceContext extends AbstractContext
 
     private function parseServantName(): array
     {
-        $parts = explode('.', $this->servantName, 2);
+        $pos = strrpos($this->servantName, '.');
+        if (false === $pos) {
+            return [$this->servantName, null];
+        }
 
-        return 2 === count($parts) ? $parts : [$this->servantName, null];
+        return [substr($this->servantName, $pos + 1), substr($this->servantName, 0, $pos)];
     }
 
     /**

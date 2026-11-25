@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace tars;
 
 use Antlr\Antlr4\Runtime\CommonTokenStream;
-use Antlr\Antlr4\Runtime\Error\Listeners\DiagnosticErrorListener;
 use Antlr\Antlr4\Runtime\InputStream;
 use Antlr\Antlr4\Runtime\Tree\ParseTreeWalker;
 use InvalidArgumentException;
@@ -120,21 +119,26 @@ class TarsGenerateCommand extends Command
             throw new RuntimeException('No psr-4 autoload rule in composer.json');
         }
 
-        $cache = new TarsGeneratorCache($projectPath.'/.tars-gen.cache');
-        $this->mergeServantFiles($projectPath, $cache);
         $autoload = $composerJson['autoload']['psr-4'];
         $psr4Namespace = trim((string) array_keys($autoload)[0], '\\');
         $psr4Path = rtrim((string) array_values($autoload)[0], '/');
-        $options = $this->loadConfig($projectPath);
+        $options = $this->loadConfig($projectPath, $composerJson);
+
+        $cache = new TarsGeneratorCache(
+            $projectPath.'/.tars-gen.cache',
+            $this->configFingerprint($options, $psr4Namespace, $psr4Path)
+        );
+        $cache->setOutputDirs($this->collectOutputDirs($options, $psr4Path));
+        $this->mergeServantFiles($projectPath, $cache);
 
         foreach (['client', 'servant', 'jsonrpc'] as $type) {
             $config = $options[$type] ?? [];
             if (isset($config[0])) {
                 foreach ($config as $oneConfig) {
-                    $this->generateOne($type, $oneConfig, $cache, $psr4Namespace, $psr4Path, $output);
+                    $this->generateOne($type, $oneConfig, $cache, $psr4Namespace, $psr4Path);
                 }
             } else {
-                $this->generateOne($type, $config, $cache, $psr4Namespace, $psr4Path, $output);
+                $this->generateOne($type, $config, $cache, $psr4Namespace, $psr4Path);
             }
         }
     }
@@ -142,35 +146,43 @@ class TarsGenerateCommand extends Command
     /**
      * @throws JsonException
      */
-    private function generate(TarsGeneratorContext $context, string $path, ?TarsGeneratorCache $cache): void
+    private function generate(TarsGeneratorContext $context, string $path, ?TarsGeneratorCache $cache, bool $skipIncludes = false): void
     {
         if (is_file($path)) {
-            if (null !== $cache && $cache->isHit($path)) {
+            $realPath = $this->normalizePath($path);
+            if (null !== $cache && $cache->isHit($realPath)) {
                 return;
             }
-            $this->logger->info("Processing $path");
-            $generator = new TarsGenerator($context->withFile($path));
+            $this->logger->info("Processing $realPath");
+            $strategy = $context->getGenerateStrategy();
+            $strategy->resetGeneratedFiles();
+            $generator = new TarsGenerator($context->withFile($realPath));
             $generator->generate();
-            $cache?->add($path);
+            $cache?->add($realPath, $strategy->getGeneratedFiles());
 
             return;
         }
         if (!is_dir($path)) {
             throw new InvalidArgumentException("Directory $path does not exist");
         }
+        $includeDir = $skipIncludes ? $this->normalizePath($path.'/includes') : null;
         $dirIterator = new RecursiveDirectoryIterator($path);
         foreach (new RecursiveIteratorIterator($dirIterator) as $file => $fileInfo) {
             if (!is_file($file) || false === strrpos($file, '.tars')) {
                 continue;
             }
-            $this->generate($context, $file, $cache);
+            $realPath = $this->normalizePath($file);
+            if (null !== $includeDir && str_starts_with($realPath, $includeDir.DIRECTORY_SEPARATOR)) {
+                continue;
+            }
+            $this->generate($context, $realPath, $cache, $skipIncludes);
         }
     }
 
     /**
      * @throws JsonException
      */
-    private function generateOne(string $type, array $config, TarsGeneratorCache $cache, string $psr4Namespace, string $psr4Path, OutputInterface $output): void
+    private function generateOne(string $type, array $config, TarsGeneratorCache $cache, string $psr4Namespace, string $psr4Path): void
     {
         $servant = 'servant' === $type;
         $path = $config['tars_path'] ?? self::TARS_FILE_PATH.'/'.$type;
@@ -178,13 +190,13 @@ class TarsGenerateCommand extends Command
             $path = self::TARS_FILE_PATH.'/'.$type;
         }
         if (!is_dir($path)) {
-            if (isset($config[$type])) {
-                $output->writeln("<error>tars definition file path '$path' for $type does not exist</error>");
+            if (isset($config['tars_path'])) {
+                throw new RuntimeException("tars definition file path '$path' for $type does not exist");
             }
 
             return;
         }
-        $config['psr4_namespace'] = $config['namespace'] ?? $psr4Namespace;
+        $config['psr4_namespace'] = $config['psr4_namespace'] ?? $config['namespace'] ?? $psr4Namespace;
         if (!isset($config['namespace'])) {
             $config['namespace'] = ($psr4Namespace.($servant ? '\\servant' : '\\integration'));
         }
@@ -200,13 +212,13 @@ class TarsGenerateCommand extends Command
         $generatorStrategy = new FileGenerateStrategy($this->createTwig(), GeneratorConfig::fromArray($config));
         $generatorStrategy->setLogger($this->logger);
         $context = new TarsGeneratorContext($generatorStrategy, $servant, $config['servants'] ?? []);
-        $this->generate($context, $path, $cache);
+        $this->generate($context, $path, $cache, $servant);
     }
 
     /**
      * @throws JsonException
      */
-    private function loadConfig(string $projectPath): array
+    private function loadConfig(string $projectPath, array $composerJson): array
     {
         $options = [];
         $configJson = sprintf('%s/%s/config.json', $projectPath, self::TARS_FILE_PATH);
@@ -215,9 +227,14 @@ class TarsGenerateCommand extends Command
             Assert::string($content);
             $options = json_decode($content, true, 512, JSON_THROW_ON_ERROR);
             Assert::isArray($options);
+
+            return $options;
         }
 
-        return $options;
+        // 兼容旧版通过 composer.json extra.tars.generator 配置的方式
+        $extra = $composerJson['extra']['tars']['generator'] ?? [];
+
+        return is_array($extra) ? $extra : [];
     }
 
     /**
@@ -238,35 +255,106 @@ class TarsGenerateCommand extends Command
      */
     private function mergeServantFiles(string $projectPath, TarsGeneratorCache $cache): void
     {
-        $includeFiles = glob($projectPath.'/'.self::TARS_FILE_PATH.'/servant/includes/*.tars');
-        if (!empty($includeFiles)) {
-            $cached = true;
-            foreach ($includeFiles as $file) {
+        $includeDir = $projectPath.'/'.self::TARS_FILE_PATH.'/servant/includes';
+        $includeFiles = glob($includeDir.'/*.tars');
+        if (false === $includeFiles || empty($includeFiles)) {
+            return;
+        }
+
+        $includePaths = array_map(fn (string $file): string => $this->normalizePath($file), $includeFiles);
+        $signature = md5(implode('|', $includePaths));
+        $cached = $cache->getIncludeSignature() === $signature;
+        if ($cached) {
+            foreach ($includePaths as $file) {
                 if (!$cache->isHit($file)) {
                     $cached = false;
                     break;
                 }
             }
-            if ($cached) {
-                return;
-            }
-            $code = implode("\n", array_map('file_get_contents', $includeFiles));
-            $input = InputStream::fromString($code);
-            $lexer = new TarsLexer($input);
-            $tokens = new CommonTokenStream($lexer);
-            $parser = new TarsParser($tokens);
-            $parser->addErrorListener(new DiagnosticErrorListener());
+        }
+        if ($cached && $cache->mergedFilesExist()) {
+            return;
+        }
+
+        // 逐个解析 include 文件，避免把多个文件的 #include 声明拼接后产生语法错误
+        $listener = new TarsMergeListener();
+        foreach ($includePaths as $file) {
+            $content = file_get_contents($file);
+            Assert::string($content);
+            $parser = new TarsParser(new CommonTokenStream(new TarsLexer(InputStream::fromString($content))));
             $parser->setBuildParseTree(true);
             $tree = $parser->root();
 
-            $listener = new TarsMergeListener();
-            ParseTreeWalker::default()->walk($listener, $tree);
-            foreach ($listener->getModules() as $module) {
-                file_put_contents($projectPath.'/'.self::TARS_FILE_PATH.'/servant/'.$module->getName().'.tars', (string) $module);
+            $errorCount = $parser->getNumberOfSyntaxErrors();
+            if ($errorCount > 0) {
+                throw new RuntimeException(sprintf('Syntax error in %s: %d error(s)', $file, $errorCount));
             }
-            foreach ($includeFiles as $file) {
-                $cache->add($file);
+            ParseTreeWalker::default()->walk($listener, $tree);
+        }
+
+        // 合并结果写入独立目录，避免覆盖用户手写的 servant .tars 文件
+        $mergedDir = $projectPath.'/'.self::TARS_FILE_PATH.'/servant/.generated';
+        if (!is_dir($mergedDir) && !mkdir($mergedDir, 0777, true) && !is_dir($mergedDir)) {
+            throw new RuntimeException("Cannot create directory $mergedDir");
+        }
+        $mergedFiles = [];
+        foreach ($listener->getModules() as $module) {
+            $mergedFile = $mergedDir.'/'.$module->getName().'.tars';
+            file_put_contents($mergedFile, (string) $module);
+            $mergedFiles[] = $mergedFile;
+        }
+
+        // 清理不再需要的旧合并文件
+        $mergedDirPath = $this->normalizePath($mergedDir);
+        foreach (array_diff($cache->getMergedFiles(), $mergedFiles) as $staleFile) {
+            if (is_file($staleFile) && str_starts_with($this->normalizePath($staleFile), $mergedDirPath.DIRECTORY_SEPARATOR)) {
+                @unlink($staleFile);
             }
         }
+
+        foreach ($includePaths as $file) {
+            $cache->add($file);
+        }
+        $cache->addMergedFiles($mergedFiles);
+        $cache->setIncludeSignature($signature);
+    }
+
+    private function configFingerprint(array $options, string $psr4Namespace, string $psr4Path): string
+    {
+        return md5(json_encode([$options, $psr4Namespace, $psr4Path], JSON_THROW_ON_ERROR));
+    }
+
+    /**
+     * @return string[]
+     */
+    private function collectOutputDirs(array $options, string $psr4Path): array
+    {
+        $dirs = [];
+        foreach (['client', 'servant', 'jsonrpc'] as $type) {
+            $configList = $options[$type] ?? [];
+            if (!is_array($configList)) {
+                continue;
+            }
+            $configs = isset($configList[0]) && is_array($configList[0]) ? $configList : [$configList];
+            foreach ($configs as $config) {
+                if (!is_array($config)) {
+                    continue;
+                }
+                $tarsPath = $config['tars_path'] ?? self::TARS_FILE_PATH.'/'.$type;
+                if (!is_dir($tarsPath)) {
+                    continue;
+                }
+                $dirs[] = $config['output'] ?? $psr4Path;
+            }
+        }
+
+        return array_values(array_unique($dirs));
+    }
+
+    private function normalizePath(string $path): string
+    {
+        $realPath = realpath($path);
+
+        return false !== $realPath ? $realPath : $path;
     }
 }

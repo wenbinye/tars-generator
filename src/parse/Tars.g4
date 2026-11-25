@@ -1,6 +1,6 @@
 grammar Tars;
 
-root: includeDef* moduleDef*;
+root: includeDef* moduleDef* EOF;
 
 includeDef: '#include' fileName;
 

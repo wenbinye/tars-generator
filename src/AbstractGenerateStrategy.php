@@ -28,8 +28,26 @@ abstract class AbstractGenerateStrategy implements GenerateStrategy, LoggerAware
         TarsStructContext::class => 'struct.twig',
     ];
 
+    /**
+     * @var string[]
+     */
+    private array $generatedFiles = [];
+
     public function __construct(private readonly Environment $twig, private readonly GeneratorConfig $config)
     {
+    }
+
+    /**
+     * @return string[]
+     */
+    public function getGeneratedFiles(): array
+    {
+        return $this->generatedFiles;
+    }
+
+    public function resetGeneratedFiles(): void
+    {
+        $this->generatedFiles = [];
     }
 
     public function getConstClassName(): string
@@ -70,6 +88,7 @@ abstract class AbstractGenerateStrategy implements GenerateStrategy, LoggerAware
         $code = $this->twig->render($this->config->getProtocol().'/'.$this->getTemplate($context), $this->extractContext($context));
         $outputFile = $this->getOutputFile($context);
         $this->write($outputFile, $code);
+        $this->generatedFiles[] = $outputFile;
         $this->logger?->info("$outputFile was created");
     }
 

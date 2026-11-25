@@ -26,6 +26,7 @@ Supports both **TARS** and **JSON-RPC** protocols with optional OpenAPI 3.0 anno
 ## Requirements
 
 - PHP >= 8.2
+- `ext-json`、`ext-mbstring`
 - [Composer](https://getcomposer.org/)
 
 ---
@@ -242,24 +243,48 @@ tars/
  |- config.json     # Generator configuration
  |- client/         # .tars files for client stubs
  `- servant/        # .tars files for servant interfaces
-     `- includes/  # Shared .tars include files
+     |- .generated/ # 由 includes 合并生成，请勿手工编辑
+     `- includes/   # Shared .tars include files
 ```
 
 ---
 
 ## Regenerating the ANTLR4 Parser
 
-If you modify `src/parse/Tars.g4`, regenerate the parser:
+If you modify `src/parse/Tars.g4`, regenerate the parser. The ANTLR tool version
+must match `antlr/antlr4-php-runtime` (0.10.x ↔ ANTLR 4.13.2).
 
 ```bash
-# Install ANTLR4 (Java required)
-java -version   # >= Java 8
+# ANTLR 4.13.2 需要 Java >= 11
+java -version
 
-# Add alias (optional)
-alias antlr4="java -Xmx500M -cp /path/to/antlr-4.8-complete.jar org.antlr.v4.Tool"
+# 下载 ANTLR 4.13.2
+curl -L -o /tmp/antlr-4.13.2-complete.jar \
+    https://www.antlr.org/download/antlr-4.13.2-complete.jar
 
-# Generate PHP parser from grammar
-antlr4 -Dlanguage=PHP -package tars\\parse src/parse/Tars.g4
+# 生成 PHP parser（注意在 src/parse 目录下执行）
+cd src/parse
+java -jar /tmp/antlr-4.13.2-complete.jar -Dlanguage=PHP -package tars\\parse Tars.g4
+cd ../..
+
+# 生成的代码使用 tab 缩进，需要按项目风格格式化
+./vendor/bin/php-cs-fixer fix src/parse --config=.php-cs-fixer.dist.php
+```
+
+以上步骤等价于：
+
+```bash
+make gen ANTLR="java -jar /tmp/antlr-4.13.2-complete.jar"
+```
+
+---
+
+## Development
+
+```bash
+composer install
+composer lint   # phpstan（level 8 + strict rules）
+composer test   # phpunit
 ```
 
 ---

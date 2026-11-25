@@ -19,4 +19,11 @@ interface GenerateStrategy
     public function generate(domain\AbstractContext $context): void;
 
     public function getConfig(): GeneratorConfig;
+
+    /**
+     * @return string[] 最近一次 reset 之后生成的产物文件
+     */
+    public function getGeneratedFiles(): array;
+
+    public function resetGeneratedFiles(): void;
 }

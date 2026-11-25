@@ -16,6 +16,13 @@ Supports both **TARS** and **JSON-RPC** protocols with optional OpenAPI 3.0 anno
 
 ---
 
+## 生成目标版本
+
+0.9 起生成的代码面向 **kuiper v0.9**：
+
+- servant 接口：`kuiper\rpc\attribute\RpcService` / `RpcClient`
+- `vector<byte>`：`kuiper\serializer\BinaryString`
+
 ## Requirements
 
 - PHP >= 7.4
@@ -26,7 +33,7 @@ Supports both **TARS** and **JSON-RPC** protocols with optional OpenAPI 3.0 anno
 ## Installation
 
 ```bash
-composer require --dev wenbinye/tars-gen:^0.5
+composer require --dev wenbinye/tars-gen:^0.9
 ```
 
 ---

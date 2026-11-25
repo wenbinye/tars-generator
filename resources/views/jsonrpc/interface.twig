@@ -49,10 +49,17 @@ interface {{ className }}
      * @throws {{ throws.class | escape }} {{ throws.code | escape }} "{{ throws.message | escape }}"
 {% endfor %}
 {% endif %}
+{% for doc in operation.docBlock %}
+{% if doc starts with '@' and not (doc starts with '@tars-') and not (doc starts with '@throws') %}
+     * {{ doc | raw }}
+{% endif %}
+{% endfor %}
 {% else %}
 {% if operation.docBlock %}
 {% for doc in operation.docBlock %}
+{% if not (doc starts with '@tars-') %}
      * {{ doc | raw }}
+{% endif %}
 {% endfor %}
 {% endif %}
 {% for param in operation.parameters %}

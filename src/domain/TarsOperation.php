@@ -143,8 +143,8 @@ class TarsOperation
 
     public function hasMetadata(): bool
     {
-        return null !== $this->summary
-            || null !== $this->description
+        return (null !== $this->summary && '' !== $this->summary)
+            || (null !== $this->description && '' !== $this->description)
             || [] !== $this->throws
             || [] !== $this->paramDescriptions;
     }

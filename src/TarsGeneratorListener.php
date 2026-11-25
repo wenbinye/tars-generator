@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace tars;
 
+use Antlr\Antlr4\Runtime\ParserRuleContext;
 use Antlr\Antlr4\Runtime\Token;
 use tars\domain\DocBlock;
 use tars\domain\TarsConst;
@@ -116,20 +117,11 @@ class TarsGeneratorListener extends TarsBaseListener
         $struct = new TarsStruct($structNameContext->getText());
 
         // Extract docblock description from HIDDEN channel
-        // getHiddenTokensToLeft returns ALL hidden tokens between the previous default-channel
-        // token and the current token. Use the LAST one (most recent) — earlier tokens may be
-        // unrelated separator comments (// ===...===) between blank lines and the docblock.
-        Assert::notNull($context->getStart());
-        $docs = $this->context->getTokenStream()->getHiddenTokensToLeft($context->getStart()->getTokenIndex(), Token::HIDDEN_CHANNEL);
-        if (isset($docs[0])) {
-            $lastDoc = $docs[array_key_last($docs)];
-            $rawDoc = $lastDoc->getText() ?? '';
-            if (str_starts_with(trim($rawDoc), '/**')) {
-                $docBlock = DocBlock::create($rawDoc);
-                $summary = $docBlock->getSummary();
-                if (null !== $summary && '' !== $summary) {
-                    $struct->setDescription($summary);
-                }
+        $rawDoc = $this->findDocBlockText($context);
+        if (null !== $rawDoc) {
+            $summary = DocBlock::create($rawDoc)->getSummary();
+            if (null !== $summary && '' !== $summary) {
+                $struct->setDescription($summary);
             }
         }
 
@@ -157,16 +149,11 @@ class TarsGeneratorListener extends TarsBaseListener
         );
 
         // Extract docblock description from HIDDEN channel tokens
-        Assert::notNull($context->getStart());
-        $docs = $this->context->getTokenStream()->getHiddenTokensToLeft($context->getStart()->getTokenIndex(), Token::HIDDEN_CHANNEL);
-        if (isset($docs[0])) {
-            $rawDoc = $docs[0]->getText() ?? '';
-            if (str_starts_with(trim($rawDoc), '/**')) {
-                $docBlock = DocBlock::create($rawDoc);
-                $summary = $docBlock->getSummary();
-                if (null !== $summary && '' !== $summary) {
-                    $field->setDescription($summary);
-                }
+        $rawDoc = $this->findDocBlockText($context);
+        if (null !== $rawDoc) {
+            $summary = DocBlock::create($rawDoc)->getSummary();
+            if (null !== $summary && '' !== $summary) {
+                $field->setDescription($summary);
             }
         }
 
@@ -213,34 +200,14 @@ class TarsGeneratorListener extends TarsBaseListener
         $this->extractParams($operation, $context->paramList());
         $this->interfaceContext->getInterface()->addOperation($operation);
 
-        $docs = $this->context->getTokenStream()->getHiddenTokensToLeft($context->getStart()->getTokenIndex(), Token::HIDDEN_CHANNEL);
-        if (!isset($docs[0])) {
-            return;
-        }
-
-        $rawDoc = $docs[0]->getText() ?? '';
-        if (!str_starts_with(trim($rawDoc), '/**')) {
+        $rawDoc = $this->findDocBlockText($context);
+        if (null === $rawDoc) {
             return;
         }
 
         // Extract @param descriptions from raw text BEFORE DocBlock::create()
         // (create() rewrites @param prefix to @tars-param, destroying the raw description text)
-        // Note: TARS param syntax uses `name` (no $ prefix), so regex captures (\w+) directly
-        // Use [^\S\n]+ instead of \s+ for word separators to avoid matching newlines
-        // Also strip trailing */ from the description (can appear when lexer merges tokens)
-        $paramDescriptions = [];
-        if (false !== preg_match_all('/@param[^\S\n]+\S+[^\S\n]+(\w+)[^\S\n]+([^\n]*)/', $rawDoc, $matches, PREG_SET_ORDER)) {
-            foreach ($matches as $m) {
-                $desc = trim($m[2]);
-                // Strip trailing */ or *\/ that may be left on the line
-                if (str_ends_with($desc, '*/')) {
-                    $desc = substr($desc, 0, -2);
-                } elseif (str_ends_with($desc, '*\/')) {
-                    $desc = substr($desc, 0, -3).'/';
-                }
-                $paramDescriptions[$m[1]] = trim($desc);
-            }
-        }
+        $paramDescriptions = $this->extractParamDescriptions($rawDoc);
 
         // Set descriptions on TarsParameter objects
         foreach ($operation->getParameters() as $param) {
@@ -263,6 +230,75 @@ class TarsGeneratorListener extends TarsBaseListener
         }
         $operation->setThrows($throws);
         $operation->setParamDescriptions($paramDescriptions);
+    }
+
+    /**
+     * 从原始 docblock 中提取 @param 描述。
+     *
+     * 参数名允许可选的 $ 前缀；类型可以包含空格（如 map<string, string>）。
+     *
+     * @return array<string, string>
+     */
+    private function extractParamDescriptions(string $rawDoc): array
+    {
+        $descriptions = [];
+        if (preg_match_all('/@param[^\S\n]+([^\n]*)/', $rawDoc, $matches) < 1) {
+            return $descriptions;
+        }
+        foreach ($matches[1] as $rawLine) {
+            $line = trim($rawLine);
+            if (str_ends_with($line, '*/')) {
+                $line = trim(substr($line, 0, -2));
+            } elseif (str_ends_with($line, '*\/')) {
+                $line = trim(substr($line, 0, -3).'/');
+            }
+            $parts = preg_split('/[^\S\n]+/', $line);
+            if (false === $parts) {
+                continue;
+            }
+            $depth = 0;
+            $typeEnd = null;
+            foreach ($parts as $index => $token) {
+                $depth += substr_count($token, '<') - substr_count($token, '>');
+                if ($depth <= 0 && !str_ends_with($token, ',')) {
+                    $typeEnd = $index;
+                    break;
+                }
+            }
+            if (null === $typeEnd || !isset($parts[$typeEnd + 1])) {
+                continue;
+            }
+            $name = ltrim($parts[$typeEnd + 1], '$');
+            $description = trim(implode(' ', array_slice($parts, $typeEnd + 2)));
+            if ('' !== $name && '' !== $description) {
+                $descriptions[$name] = $description;
+            }
+        }
+
+        return $descriptions;
+    }
+
+    /**
+     * 返回紧邻 context 之前最近的 /** 文档注释，跳过中间的行注释。
+     */
+    private function findDocBlockText(ParserRuleContext $context): ?string
+    {
+        $start = $context->getStart();
+        if (null === $start) {
+            return null;
+        }
+        $docs = $this->context->getTokenStream()->getHiddenTokensToLeft($start->getTokenIndex(), Token::HIDDEN_CHANNEL);
+        if (null === $docs) {
+            return null;
+        }
+        foreach (array_reverse($docs) as $doc) {
+            $text = $doc->getText() ?? '';
+            if (str_starts_with(trim($text), '/**')) {
+                return $text;
+            }
+        }
+
+        return null;
     }
 
     private function extractParams(TarsOperation $operation, ?Context\ParamListContext $paramList): void

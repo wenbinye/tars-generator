@@ -38,7 +38,7 @@ class DocBlock implements Iterator
             // Single-line docblock: /** description */
             if (1 === preg_match('#^/\*\*\s*(.+?)\s*\*/$#s', $docBlock, $m)) {
                 $content = trim($m[1]);
-                if ('' !== $content && !str_starts_with($content, '@')) {
+                if ('' !== $content) {
                     $lines[] = $content;
                 }
             }
@@ -49,11 +49,11 @@ class DocBlock implements Iterator
                 // Skip opening /** marker
                 if (0 === $idx && str_starts_with($first, '/**')) {
                     // Extract content after /** on the first line if any (e.g. /** summary line)
-                    if (false !== preg_match('#^/\*\*\s*\*(.+)$#', $rawLine, $m) && isset($m[1])) {
-                        $trimmed = trim($m[1], '* ');
-                        if ('' !== $trimmed && !str_starts_with($trimmed, '@')) {
-                            $lines[] = $trimmed;
-                        }
+                    $content = preg_replace('#^/\*\*#', '', $rawLine) ?? '';
+                    $content = preg_replace('#\*/\s*$#', '', $content) ?? '';
+                    $trimmed = trim($content, "* \t");
+                    if ('' !== $trimmed) {
+                        $lines[] = $trimmed;
                     }
                     continue;
                 }

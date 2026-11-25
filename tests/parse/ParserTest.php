@@ -21,7 +21,18 @@ class ParserTest extends TestCase
         $parser->setBuildParseTree(true);
         $tree = $parser->root();
 
-        ParseTreeWalker::default()->walk(new DumpListener(), $tree);
+        $this->assertSame(0, $parser->getNumberOfSyntaxErrors());
+
+        $modules = $tree->moduleDef();
+        $this->assertIsArray($modules);
+        $this->assertCount(1, $modules);
+        $moduleName = $modules[0]->moduleName();
+        $this->assertNotNull($moduleName);
+        $this->assertSame('test', $moduleName->getText());
+
+        // 去掉空白和注释后的语法树文本应与源文件一致
+        $expected = preg_replace('#//[^\n]*|/\*.*?\*/|\s+#s', '', file_get_contents($file));
+        $this->assertSame($expected, $tree->getText());
     }
 
     public function testDocString()
@@ -35,6 +46,14 @@ class ParserTest extends TestCase
         $parser->setBuildParseTree(true);
         $tree = $parser->root();
 
+        $this->assertSame(0, $parser->getNumberOfSyntaxErrors());
+
+        ob_start();
         ParseTreeWalker::default()->walk(new DocStringListener($tokens), $tree);
+        $output = ob_get_clean();
+
+        // 每个 const 定义左侧的文档注释应能被取到
+        $this->assertStringContainsString('doc for i', $output);
+        $this->assertStringContainsString('// doc for s', $output);
     }
 }

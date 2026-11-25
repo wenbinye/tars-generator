@@ -69,7 +69,6 @@ class TarsGeneratorTest extends TestCase
         $generator = new TarsGenerator($this->createContext()->withFile($file));
         $generator->generate();
         $codes = $this->generateStrategy->getCodes();
-        var_export($codes);
         $this->assertStringEqualsFile(__DIR__.'/fixtures/generated/interface.php',
             $codes['/tmp/src/integration/demo/HelloServant.php']);
     }
@@ -191,12 +190,18 @@ class TarsGeneratorTest extends TestCase
         $generator->generate();
 
         $codes = $this->generateStrategy->getCodes();
-         error_log(var_export($codes, true));
-//        $this->assertStringEqualsFile(
-//            __DIR__.'/fixtures/generated/HealthCheck.php',
-//            $codes['/tmp/src/integration/test/HealthCheckServant.php']
-//        );
+        $this->assertArrayHasKey('/tmp/src/integration/test/A.php', $codes);
+        $this->assertStringEqualsFile(
+            __DIR__.'/fixtures/generated/vector_byte_tars.php',
+            $codes['/tmp/src/integration/test/A.php']
+        );
+        $this->assertArrayHasKey('/tmp/src/integration/test/BServant.php', $codes);
+        $this->assertStringEqualsFile(
+            __DIR__.'/fixtures/generated/vector_byte_tars_servant.php',
+            $codes['/tmp/src/integration/test/BServant.php']
+        );
     }
+
     public function testVectorByteJsonrpc()
     {
         $file = __DIR__.'/fixtures/vector_byte.tars';
@@ -204,11 +209,16 @@ class TarsGeneratorTest extends TestCase
         $generator->generate();
 
         $codes = $this->generateStrategy->getCodes();
-        error_log(var_export($codes, true));
-//        $this->assertStringEqualsFile(
-//            __DIR__.'/fixtures/generated/HealthCheck.php',
-//            $codes['/tmp/src/integration/test/HealthCheckServant.php']
-//        );
+        $this->assertArrayHasKey('/tmp/src/integration/test/A.php', $codes);
+        $this->assertStringEqualsFile(
+            __DIR__.'/fixtures/generated/vector_byte_jsonrpc.php',
+            $codes['/tmp/src/integration/test/A.php']
+        );
+        $this->assertArrayHasKey('/tmp/src/integration/test/BServant.php', $codes);
+        $this->assertStringEqualsFile(
+            __DIR__.'/fixtures/generated/vector_byte_jsonrpc_servant.php',
+            $codes['/tmp/src/integration/test/BServant.php']
+        );
     }
 
     /**

@@ -6,6 +6,7 @@ namespace tars;
 
 use Antlr\Antlr4\Runtime\InputStream;
 use Antlr\Antlr4\Runtime\Tree\ParseTreeWalker;
+use FilesystemIterator;
 use InvalidArgumentException;
 use JsonException;
 use Psr\Log\LoggerInterface;
@@ -138,29 +139,48 @@ class TarsGenerateCommand extends Command
             $projectPath.'/.tars-gen.cache',
             $this->configFingerprint($options, $psr4Namespace, $psr4Path)
         );
-        $this->mergeServantFiles($projectPath, $cache, $this->servantTarsPath($options));
+        // 合并各 servant 目录下的 includes；合并过的 includes 目录不再作为源文件扫描
+        $errors = [];
+        $skipDirs = [];
+        foreach ($this->configsOfType($options, 'servant') as $servantConfig) {
+            $servantPath = $this->resolveTarsPath($servantConfig, 'servant');
+            if (!is_dir($servantPath)) {
+                continue;
+            }
+            $skipDirs[] = $this->normalizePath($servantPath.'/includes');
+            try {
+                $this->mergeServantFiles($servantPath, $cache);
+            } catch (RuntimeException $e) {
+                $errors[] = $e->getMessage();
+            }
+        }
 
+        // 某一类生成失败不应阻断其它类型：逐类收集错误，最后统一抛出
         foreach (['client', 'servant', 'jsonrpc'] as $type) {
-            $typeConfig = $options[$type] ?? [];
-            if (!is_array($typeConfig)) {
-                $typeConfig = [];
-            }
-            if (isset($typeConfig[0])) {
-                foreach ($typeConfig as $oneConfig) {
-                    Assert::isArray($oneConfig);
-                    $this->generateOne($type, $oneConfig, $cache, $psr4Namespace, $psr4Path);
+            try {
+                foreach ($this->configsOfType($options, $type) as $oneConfig) {
+                    $this->generateOne($type, $oneConfig, $cache, $psr4Namespace, $psr4Path, $skipDirs);
                 }
-            } else {
-                $this->generateOne($type, $typeConfig, $cache, $psr4Namespace, $psr4Path);
+            } catch (RuntimeException|InvalidArgumentException $e) {
+                $errors[] = $e->getMessage();
             }
+        }
+        if ([] !== $errors) {
+            throw new RuntimeException(implode("\n", $errors));
         }
     }
 
     /**
+     * @param string[] $skipDirs 不作为源文件扫描的目录（已合并的 includes 目录）
+     *
      * @throws JsonException
      */
-    private function generate(TarsGeneratorContext $context, string $path, ?TarsGeneratorCache $cache, bool $skipIncludes = false): void
-    {
+    private function generate(
+        TarsGeneratorContext $context,
+        string $path,
+        ?TarsGeneratorCache $cache,
+        array $skipDirs = [],
+    ): void {
         if (is_file($path)) {
             $realPath = $this->normalizePath($path);
             if (null !== $cache && $cache->isHit($realPath)) {
@@ -178,7 +198,6 @@ class TarsGenerateCommand extends Command
         if (!is_dir($path)) {
             throw new InvalidArgumentException("Directory $path does not exist");
         }
-        $includeDir = $skipIncludes ? $this->normalizePath($path.'/includes') : null;
         $dirIterator = new RecursiveDirectoryIterator($path);
         foreach (new RecursiveIteratorIterator($dirIterator) as $fileInfo) {
             Assert::isInstanceOf($fileInfo, SplFileInfo::class);
@@ -186,33 +205,49 @@ class TarsGenerateCommand extends Command
                 continue;
             }
             $file = $fileInfo->getPathname();
-            if (false === strrpos($file, '.tars')) {
+            if (!str_ends_with($fileInfo->getFilename(), '.tars')) {
                 continue;
             }
             $realPath = $this->normalizePath($file);
-            if (null !== $includeDir && str_starts_with($realPath, $includeDir.DIRECTORY_SEPARATOR)) {
+            if ($this->isUnder($realPath, $skipDirs)) {
                 continue;
             }
-            $this->generate($context, $realPath, $cache, $skipIncludes);
+            $this->generate($context, $realPath, $cache, $skipDirs);
         }
     }
 
     /**
+     * @param string[] $dirs
+     */
+    private function isUnder(string $file, array $dirs): bool
+    {
+        foreach ($dirs as $dir) {
+            if (str_starts_with($file, rtrim($dir, DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * @param array<array-key, mixed> $config
+     * @param string[]                $skipDirs
      *
      * @throws JsonException
      */
-    private function generateOne(string $type, array $config, TarsGeneratorCache $cache, string $psr4Namespace, string $psr4Path): void
-    {
+    private function generateOne(
+        string $type,
+        array $config,
+        TarsGeneratorCache $cache,
+        string $psr4Namespace,
+        string $psr4Path,
+        array $skipDirs,
+    ): void {
         $servant = 'servant' === $type;
-        $configuredPath = $config['tars_path'] ?? null;
-        $hasConfiguredPath = is_string($configuredPath);
-        $path = $hasConfiguredPath ? $configuredPath : self::TARS_FILE_PATH.'/'.$type;
-        if ($path === $type && !is_dir($path)) {
-            $path = self::TARS_FILE_PATH.'/'.$type;
-        }
+        $path = $this->resolveTarsPath($config, $type);
         if (!is_dir($path)) {
-            if ($hasConfiguredPath) {
+            if (is_string($config['tars_path'] ?? null)) {
                 throw new RuntimeException("tars definition file path '$path' for $type does not exist");
             }
 
@@ -246,7 +281,7 @@ class TarsGenerateCommand extends Command
         $generatorStrategy = new FileGenerateStrategy($this->createTwig(), GeneratorConfig::fromArray($config));
         $generatorStrategy->setLogger($this->logger);
         $context = new TarsGeneratorContext($generatorStrategy, $servant, $servants);
-        $this->generate($context, $path, $cache, $servant);
+        $this->generate($context, $path, $cache, $skipDirs);
     }
 
     /**
@@ -291,17 +326,20 @@ class TarsGenerateCommand extends Command
     }
 
     /**
-     * @throws JsonException
+     * 合并 $tarsPath/includes 下的全部 .tars 片段，结果写入 $tarsPath/.generated。
+     *
+     * $tarsPath 按配置原样使用（相对当前目录或绝对路径均可），与扫描源文件时的路径一致。
      */
-    private function mergeServantFiles(string $projectPath, TarsGeneratorCache $cache, string $servantPath): void
+    private function mergeServantFiles(string $tarsPath, TarsGeneratorCache $cache): void
     {
-        $includeDir = $projectPath.'/'.$servantPath.'/includes';
-        $includeFiles = glob($includeDir.'/*.tars');
-        if (false === $includeFiles || [] === $includeFiles) {
+        $includePaths = array_map(
+            fn (string $file): string => $this->normalizePath($file),
+            $this->collectFiles($tarsPath.'/includes', '.tars')
+        );
+        if ([] === $includePaths) {
             return;
         }
 
-        $includePaths = array_map(fn (string $file): string => $this->normalizePath($file), $includeFiles);
         $signature = md5(implode('|', $includePaths));
         $cached = $cache->getIncludeSignature() === $signature;
         if ($cached) {
@@ -326,7 +364,7 @@ class TarsGenerateCommand extends Command
         }
 
         // 合并结果写入独立目录，避免覆盖用户手写的 servant .tars 文件
-        $mergedDir = $projectPath.'/'.$servantPath.'/.generated';
+        $mergedDir = $tarsPath.'/.generated';
         if (!is_dir($mergedDir) && !mkdir($mergedDir, 0777, true) && !is_dir($mergedDir)) {
             throw new RuntimeException("Cannot create directory $mergedDir");
         }
@@ -337,11 +375,12 @@ class TarsGenerateCommand extends Command
             $mergedFiles[] = $mergedFile;
         }
 
-        // 清理不再需要的旧合并文件
-        $mergedDirPath = $this->normalizePath($mergedDir);
-        foreach (array_diff($cache->getMergedFiles(), $mergedFiles) as $staleFile) {
-            if (is_file($staleFile) && str_starts_with($this->normalizePath($staleFile), $mergedDirPath.DIRECTORY_SEPARATOR)) {
-                @unlink($staleFile);
+        // 清理不再需要的旧合并文件。以目录现状为准而不是缓存里记录的列表，
+        // 这样缓存整体失效（升级、配置变更）后遗留的旧文件也能被清掉
+        $mergedNames = array_map(fn (string $file): string => basename($file), $mergedFiles);
+        foreach ($this->collectFiles($mergedDir, '.tars') as $existing) {
+            if (!in_array(basename($existing), $mergedNames, true)) {
+                @unlink($existing);
             }
         }
 
@@ -353,6 +392,34 @@ class TarsGenerateCommand extends Command
     }
 
     /**
+     * 递归收集目录下的文件（目录可能嵌套子目录），可按扩展名过滤。
+     *
+     * @return string[]
+     */
+    private function collectFiles(string $dir, ?string $extension = null): array
+    {
+        if (!is_dir($dir)) {
+            return [];
+        }
+        $files = [];
+        $iterator = new RecursiveIteratorIterator(
+            new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS)
+        );
+        foreach ($iterator as $fileInfo) {
+            Assert::isInstanceOf($fileInfo, SplFileInfo::class);
+            if (!$fileInfo->isFile()) {
+                continue;
+            }
+            if (null === $extension || str_ends_with($fileInfo->getFilename(), $extension)) {
+                $files[] = $fileInfo->getPathname();
+            }
+        }
+        sort($files);
+
+        return $files;
+    }
+
+    /**
      * @param array<array-key, mixed> $options
      */
     private function configFingerprint(array $options, string $psr4Namespace, string $psr4Path): string
@@ -361,22 +428,42 @@ class TarsGenerateCommand extends Command
     }
 
     /**
-     * servant 的 tars 定义目录（相对于项目根目录），include 合并使用该目录。
+     * 某个类型下的全部配置：支持单个对象和对象数组两种写法，未配置时返回一个空配置。
      *
      * @param array<array-key, mixed> $options
+     *
+     * @return array<int, array<array-key, mixed>>
      */
-    private function servantTarsPath(array $options): string
+    private function configsOfType(array $options, string $type): array
     {
-        $config = $options['servant'] ?? [];
-        if (is_array($config) && isset($config[0]) && is_array($config[0])) {
-            $config = $config[0];
+        $typeConfig = $options[$type] ?? [];
+        if (!is_array($typeConfig)) {
+            return [[]];
         }
-        $path = is_array($config) ? ($config['tars_path'] ?? null) : null;
-        if (!is_string($path) || '' === $path) {
-            return self::TARS_FILE_PATH.'/servant';
+        if (!isset($typeConfig[0])) {
+            return [$typeConfig];
         }
-        if ('servant' === $path && !is_dir($path)) {
-            return self::TARS_FILE_PATH.'/servant';
+        $configs = [];
+        foreach ($typeConfig as $oneConfig) {
+            // 配置写错时直接报错，不要静默跳过
+            Assert::isArray($oneConfig);
+            $configs[] = $oneConfig;
+        }
+
+        return $configs;
+    }
+
+    /**
+     * 某个类型配置的 tars 目录，未配置时使用默认目录 tars/<type>。
+     *
+     * @param array<array-key, mixed> $config
+     */
+    private function resolveTarsPath(array $config, string $type): string
+    {
+        $configuredPath = $config['tars_path'] ?? null;
+        $path = is_string($configuredPath) ? $configuredPath : self::TARS_FILE_PATH.'/'.$type;
+        if ($path === $type && !is_dir($path)) {
+            $path = self::TARS_FILE_PATH.'/'.$type;
         }
 
         return $path;

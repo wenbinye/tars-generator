@@ -93,6 +93,24 @@ TARS);
         $this->assertStringContainsString('public const C = 3;', (string) file_get_contents($this->projectDir.'/src/Servant/Constants.php'));
     }
 
+    public function testNestedIncludeDefinitionsAreGenerated(): void
+    {
+        mkdir($this->projectDir.'/tars/servant/includes/sub', 0777, true);
+        file_put_contents(
+            $this->projectDir.'/tars/servant/includes/c.tars',
+            "#include \"sub/base.tars\"\nmodule Order\n{\n    struct Line\n    {\n        0 require User user;\n    };\n};\n"
+        );
+        file_put_contents(
+            $this->projectDir.'/tars/servant/includes/sub/base.tars',
+            "module Base\n{\n    struct User\n    {\n        0 require int id;\n    };\n};\n"
+        );
+
+        (new CommandTester(new TarsGenerateCommand()))->execute([]);
+
+        $this->assertFileExists($this->projectDir.'/src/Servant/Line.php');
+        $this->assertFileExists($this->projectDir.'/src/Servant/User.php');
+    }
+
     public function testUsesConfiguredServantPathForIncludes(): void
     {
         mkdir($this->projectDir.'/defs/includes', 0777, true);
@@ -114,6 +132,82 @@ TARS);
         (new CommandTester(new TarsGenerateCommand()))->execute([]);
     }
 
+    public function testInvalidTarsPathOfOneTypeDoesNotBlockOtherTypes(): void
+    {
+        $this->writeRawConfig([
+            'client' => ['tars_path' => 'tars/typo', 'namespace' => 'App\\Client', 'psr4_namespace' => 'App', 'output' => 'src/'],
+            'servant' => ['tars_path' => 'tars/servant', 'namespace' => 'App\\Servant', 'psr4_namespace' => 'App', 'output' => 'src/'],
+        ]);
+
+        try {
+            (new CommandTester(new TarsGenerateCommand()))->execute([]);
+            $this->fail('A configured tars_path that does not exist should be reported');
+        } catch (RuntimeException $e) {
+            $this->assertStringContainsString('tars/typo', $e->getMessage());
+        }
+
+        $this->assertFileExists($this->projectDir.'/src/Servant/HelloServant.php');
+    }
+
+    public function testFileWithTarsInNameButNotTarsExtensionIsIgnored(): void
+    {
+        file_put_contents($this->projectDir.'/tars/servant/notes.tars.txt', "not a tars file\n");
+
+        $exitCode = (new CommandTester(new TarsGenerateCommand()))->execute([]);
+
+        $this->assertSame(0, $exitCode);
+        $this->assertFileExists($this->projectDir.'/src/Servant/HelloServant.php');
+    }
+
+    public function testEachServantConfigMergesItsOwnIncludes(): void
+    {
+        mkdir($this->projectDir.'/tars/second/includes', 0777, true);
+        file_put_contents(
+            $this->projectDir.'/tars/second/Hi.tars',
+            "module Hi\n{\n    interface Hi\n    {\n        string ping();\n    };\n};\n"
+        );
+        file_put_contents($this->projectDir.'/tars/second/includes/x.tars', "module N\n{\n    const int B = 2;\n};\n");
+        $this->writeRawConfig([
+            'servant' => [
+                ['tars_path' => 'tars/servant', 'namespace' => 'App\\First', 'psr4_namespace' => 'App', 'output' => 'src/'],
+                ['tars_path' => 'tars/second', 'namespace' => 'App\\Second', 'psr4_namespace' => 'App', 'output' => 'src/'],
+            ],
+        ]);
+
+        (new CommandTester(new TarsGenerateCommand()))->execute([]);
+
+        $this->assertStringContainsString('public const A = 1;', (string) file_get_contents($this->projectDir.'/src/First/Constants.php'));
+        $this->assertStringContainsString('public const B = 2;', (string) file_get_contents($this->projectDir.'/src/Second/Constants.php'));
+    }
+
+    public function testAbsoluteTarsPathMergesIncludes(): void
+    {
+        $this->writeConfig($this->projectDir.'/tars/servant');
+
+        (new CommandTester(new TarsGenerateCommand()))->execute([]);
+
+        $this->assertFileExists($this->projectDir.'/tars/servant/.generated/M.tars');
+        $this->assertStringContainsString('public const A = 1;', (string) file_get_contents($this->projectDir.'/src/Servant/Constants.php'));
+    }
+
+    public function testStaleMergedFileIsRemovedWhenCacheIsReset(): void
+    {
+        $tester = new CommandTester(new TarsGenerateCommand());
+        $tester->execute([]);
+        $this->assertFileExists($this->projectDir.'/tars/servant/.generated/M.tars');
+
+        // includes 换成另一个模块，并清空缓存（生成器升级、配置变更都会使缓存整体失效）
+        unlink($this->projectDir.'/tars/servant/includes/a.tars');
+        unlink($this->projectDir.'/tars/servant/includes/b.tars');
+        file_put_contents($this->projectDir.'/tars/servant/includes/c.tars', "module Other\n{\n    const int C = 3;\n};\n");
+        unlink($this->projectDir.'/.tars-gen.cache');
+
+        $tester->execute([]);
+
+        $this->assertFileDoesNotExist($this->projectDir.'/tars/servant/.generated/M.tars');
+        $this->assertFileExists($this->projectDir.'/tars/servant/.generated/Other.tars');
+    }
+
     public function testSyntaxErrorInIncludeReportsPosition(): void
     {
         file_put_contents($this->projectDir.'/tars/servant/includes/broken.tars', "module {\n");
@@ -128,14 +222,22 @@ TARS);
 
     private function writeConfig(string $tarsPath): void
     {
-        file_put_contents($this->projectDir.'/tars/config.json', json_encode([
+        $this->writeRawConfig([
             'servant' => [
                 'tars_path' => $tarsPath,
                 'namespace' => 'App\\Servant',
                 'psr4_namespace' => 'App',
                 'output' => 'src/',
             ],
-        ], JSON_THROW_ON_ERROR));
+        ]);
+    }
+
+    /**
+     * @param array<array-key, mixed> $config
+     */
+    private function writeRawConfig(array $config): void
+    {
+        file_put_contents($this->projectDir.'/tars/config.json', json_encode($config, JSON_THROW_ON_ERROR));
     }
 
     private function removeDir(string $dir): void

@@ -9,6 +9,7 @@ use PHPUnit\Framework\TestCase;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use RuntimeException;
+use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Tester\CommandTester;
 
 /**
@@ -208,6 +209,48 @@ TARS);
         $this->assertFileExists($this->projectDir.'/tars/servant/.generated/Other.tars');
     }
 
+    public function testTypesSharingTarsPathAreBothGenerated(): void
+    {
+        $this->writeRawConfig([
+            'client' => ['tars_path' => 'tars/servant', 'namespace' => 'App\\Client', 'psr4_namespace' => 'App', 'output' => 'src/'],
+            'servant' => ['tars_path' => 'tars/servant', 'namespace' => 'App\\Servant', 'psr4_namespace' => 'App', 'output' => 'src/'],
+        ]);
+
+        $tester = new CommandTester(new TarsGenerateCommand());
+        $tester->execute([]);
+        $tester->execute([]);
+
+        $this->assertFileExists($this->projectDir.'/src/Client/Hello/HelloServant.php');
+        $this->assertFileExists($this->projectDir.'/src/Servant/HelloServant.php');
+    }
+
+    public function testTemplateChangeInvalidatesCache(): void
+    {
+        $views = $this->projectDir.'/views';
+        $this->copyDir(realpath(__DIR__.'/../resources/views'), $views);
+        $command = new class extends TarsGenerateCommand {
+            public string $customViewsPath = '';
+
+            protected function viewsPath(): string
+            {
+                return $this->customViewsPath;
+            }
+        };
+        $command->customViewsPath = $views;
+        $tester = new CommandTester($command);
+        $verbose = ['verbosity' => OutputInterface::VERBOSITY_VERY_VERBOSE];
+
+        $tester->execute([], $verbose);
+        // 模板未变时第二次运行全部命中缓存
+        $tester->execute([], $verbose);
+        $this->assertStringNotContainsString('Processing', $tester->getDisplay());
+
+        file_put_contents($views.'/tars/interface.twig', PHP_EOL.'{# TEMPLATE_CHANGED #}', FILE_APPEND);
+        $tester->execute([], $verbose);
+
+        $this->assertStringContainsString('Processing', $tester->getDisplay());
+    }
+
     public function testSyntaxErrorInIncludeReportsPosition(): void
     {
         file_put_contents($this->projectDir.'/tars/servant/includes/broken.tars', "module {\n");
@@ -217,6 +260,22 @@ TARS);
             $this->fail('A broken include file should be reported');
         } catch (RuntimeException $e) {
             $this->assertStringContainsString('broken.tars: line 1:', $e->getMessage());
+        }
+    }
+
+    /**
+     * @param string|false $source
+     */
+    private function copyDir($source, string $target): void
+    {
+        $this->assertIsString($source);
+        mkdir($target, 0777, true);
+        foreach (new RecursiveIteratorIterator(
+            new RecursiveDirectoryIterator($source, FilesystemIterator::SKIP_DOTS),
+            RecursiveIteratorIterator::SELF_FIRST
+        ) as $item) {
+            $path = $target.substr($item->getPathname(), strlen($source));
+            $item->isDir() ? mkdir($path) : copy($item->getPathname(), $path);
         }
     }
 

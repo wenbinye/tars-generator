@@ -72,20 +72,52 @@ class TarsGeneratorCacheTest extends TestCase
         file_put_contents($mergedFile, 'module M {};');
 
         $cache = new TarsGeneratorCache($this->dir.'/.tars-gen.cache');
-        $cache->addMergedFiles([$mergedFile]);
-        $this->assertTrue($cache->mergedFilesExist());
+        $cache->addMergedFiles('tars/servant', [$mergedFile]);
+        $this->assertTrue($cache->mergedFilesExist('tars/servant'));
+        $this->assertFalse($cache->mergedFilesExist('tars/other'));
 
         unlink($mergedFile);
-        $this->assertFalse($cache->mergedFilesExist());
+        $this->assertFalse($cache->mergedFilesExist('tars/servant'));
     }
 
     public function testIncludeSignatureIsPersisted(): void
     {
         $cacheFile = $this->dir.'/.tars-gen.cache';
         $cache = new TarsGeneratorCache($cacheFile);
-        $cache->setIncludeSignature('include-signature');
+        $cache->setIncludeSignature('tars/servant', 'include-signature');
 
         $reloaded = new TarsGeneratorCache($cacheFile);
-        $this->assertSame('include-signature', $reloaded->getIncludeSignature());
+        $this->assertSame('include-signature', $reloaded->getIncludeSignature('tars/servant'));
+        $this->assertNull($reloaded->getIncludeSignature('tars/other'));
+    }
+
+    public function testEntriesOfDifferentTargetsAreIndependent(): void
+    {
+        $tarsFile = $this->dir.'/a.tars';
+        file_put_contents($tarsFile, 'module a {};');
+
+        $cache = new TarsGeneratorCache($this->dir.'/.tars-gen.cache');
+        $cache->add($tarsFile, [], 'client');
+
+        $this->assertTrue($cache->isHit($tarsFile, 'client'));
+        $this->assertFalse($cache->isHit($tarsFile, 'servant'));
+    }
+
+    public function testOutputsAreReplacedNotAccumulated(): void
+    {
+        $tarsFile = $this->dir.'/a.tars';
+        file_put_contents($tarsFile, 'module a {};');
+        $kept = $this->dir.'/A.php';
+        $removed = $this->dir.'/B.php';
+        file_put_contents($kept, '<?php');
+        file_put_contents($removed, '<?php');
+
+        $cache = new TarsGeneratorCache($this->dir.'/.tars-gen.cache');
+        $cache->add($tarsFile, [$kept, $removed]);
+        // B 的定义从 tars 文件中移除后重新生成，只产出 A
+        $cache->add($tarsFile, [$kept]);
+
+        unlink($removed);
+        $this->assertTrue($cache->isHit($tarsFile));
     }
 }

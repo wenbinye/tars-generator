@@ -172,6 +172,7 @@ class TarsGenerateCommand extends Command
 
     /**
      * @param string[] $skipDirs 不作为源文件扫描的目录（已合并的 includes 目录）
+     * @param string   $target   生成目标标识，同一份 tars 文件给不同目标生成时缓存互不影响
      *
      * @throws JsonException
      */
@@ -180,10 +181,11 @@ class TarsGenerateCommand extends Command
         string $path,
         ?TarsGeneratorCache $cache,
         array $skipDirs = [],
+        string $target = '',
     ): void {
         if (is_file($path)) {
             $realPath = $this->normalizePath($path);
-            if (null !== $cache && $cache->isHit($realPath)) {
+            if (null !== $cache && $cache->isHit($realPath, $target)) {
                 return;
             }
             $this->logger->info("Processing $realPath");
@@ -191,7 +193,7 @@ class TarsGenerateCommand extends Command
             $strategy->resetGeneratedFiles();
             $generator = new TarsGenerator($context->withFile($realPath));
             $generator->generate();
-            $cache?->add($realPath, $strategy->getGeneratedFiles());
+            $cache?->add($realPath, $strategy->getGeneratedFiles(), $target);
 
             return;
         }
@@ -212,7 +214,7 @@ class TarsGenerateCommand extends Command
             if ($this->isUnder($realPath, $skipDirs)) {
                 continue;
             }
-            $this->generate($context, $realPath, $cache, $skipDirs);
+            $this->generate($context, $realPath, $cache, $skipDirs, $target);
         }
     }
 
@@ -281,7 +283,7 @@ class TarsGenerateCommand extends Command
         $generatorStrategy = new FileGenerateStrategy($this->createTwig(), GeneratorConfig::fromArray($config));
         $generatorStrategy->setLogger($this->logger);
         $context = new TarsGeneratorContext($generatorStrategy, $servant, $servants);
-        $this->generate($context, $path, $cache, $skipDirs);
+        $this->generate($context, $path, $cache, $skipDirs, md5(json_encode($config, JSON_THROW_ON_ERROR)));
     }
 
     /**
@@ -317,8 +319,7 @@ class TarsGenerateCommand extends Command
      */
     protected function createTwig(): Environment
     {
-        $viewPath = __DIR__.'/../resources/views';
-        $loader = new FilesystemLoader($viewPath);
+        $loader = new FilesystemLoader($this->viewsPath());
         $twig = new Environment($loader);
         $twig->addGlobal('generator_version', TarsGenerator::VERSION);
 
@@ -340,17 +341,18 @@ class TarsGenerateCommand extends Command
             return;
         }
 
+        $scope = 'merge:'.$this->normalizePath($tarsPath);
         $signature = md5(implode('|', $includePaths));
-        $cached = $cache->getIncludeSignature() === $signature;
+        $cached = $cache->getIncludeSignature($scope) === $signature && $cache->mergedFilesExist($scope);
         if ($cached) {
             foreach ($includePaths as $file) {
-                if (!$cache->isHit($file)) {
+                if (!$cache->isHit($file, $scope)) {
                     $cached = false;
                     break;
                 }
             }
         }
-        if ($cached && $cache->mergedFilesExist()) {
+        if ($cached) {
             return;
         }
 
@@ -385,10 +387,10 @@ class TarsGenerateCommand extends Command
         }
 
         foreach ($includePaths as $file) {
-            $cache->add($file);
+            $cache->add($file, [], $scope);
         }
-        $cache->addMergedFiles($mergedFiles);
-        $cache->setIncludeSignature($signature);
+        $cache->addMergedFiles($scope, $mergedFiles);
+        $cache->setIncludeSignature($scope, $signature);
     }
 
     /**
@@ -424,7 +426,29 @@ class TarsGenerateCommand extends Command
      */
     private function configFingerprint(array $options, string $psr4Namespace, string $psr4Path): string
     {
-        return md5(json_encode([$options, $psr4Namespace, $psr4Path], JSON_THROW_ON_ERROR));
+        return md5(json_encode(
+            [$options, $psr4Namespace, $psr4Path, $this->codeFingerprint()],
+            JSON_THROW_ON_ERROR
+        ));
+    }
+
+    /**
+     * 生成器自身（源码与模板）的内容指纹：任一变更都使缓存整体失效，
+     * 避免改动生成逻辑或模板后下游项目继续沿用旧产物。
+     *
+     * @throws JsonException
+     */
+    private function codeFingerprint(): string
+    {
+        $hashes = [];
+        foreach (['src' => __DIR__, 'views' => $this->viewsPath()] as $name => $dir) {
+            foreach ($this->collectFiles($dir) as $file) {
+                $relative = str_replace('\\', '/', substr($file, strlen($dir)));
+                $hashes[$name.':'.$relative] = (string) md5_file($file);
+            }
+        }
+
+        return md5(json_encode($hashes, JSON_THROW_ON_ERROR));
     }
 
     /**
@@ -467,6 +491,16 @@ class TarsGenerateCommand extends Command
         }
 
         return $path;
+    }
+
+    /**
+     * 模板目录。
+     */
+    protected function viewsPath(): string
+    {
+        $path = __DIR__.'/../resources/views';
+
+        return false !== ($realPath = realpath($path)) ? $realPath : $path;
     }
 
     private function normalizePath(string $path): string

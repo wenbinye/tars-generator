@@ -74,16 +74,16 @@ class TarsInterfaceContext extends AbstractContext
     }
 
     /**
-     * @return array{0: string, 1: string|null}
+     * servant 名格式为「对象名.命名空间」，命名空间本身可以包含点，
+     * 例如 ErpObj.zhidou-client、CalculatorObj.demo.winwin。
+     *
+     * @return array{0: string, 1: string|null} [对象名, 命名空间]
      */
     private function parseServantName(): array
     {
-        $pos = strrpos($this->servantName, '.');
-        if (false === $pos) {
-            return [$this->servantName, null];
-        }
+        $parts = explode('.', $this->servantName, 2);
 
-        return [substr($this->servantName, $pos + 1), substr($this->servantName, 0, $pos)];
+        return 2 === count($parts) ? $parts : [$this->servantName, null];
     }
 
     /**

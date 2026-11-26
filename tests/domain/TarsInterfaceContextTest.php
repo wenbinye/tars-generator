@@ -13,28 +13,33 @@ use Twig\Loader\FilesystemLoader;
 
 class TarsInterfaceContextTest extends TestCase
 {
-    public function testServantNameIsSplitAtLastDot(): void
+    public function testServantNameIsSplitAtFirstDot(): void
     {
-        $twig = new Environment(new FilesystemLoader(__DIR__.'/../../resources/views'));
-        $config = GeneratorConfig::fromArray([
-            'namespace' => 'App\\JsonRpc',
-            'psr4_namespace' => 'App',
-            'output' => '/tmp/src',
-            'flat' => false,
-            'protocol' => GeneratorConfig::PROTOCOL_JSONRPC,
-        ]);
-        $generatorContext = new TarsGeneratorContext(new InMemoryGenerateStrategy($twig, $config), false);
+        $context = $this->createContext('ErpObj.zhidou-client');
 
-        $context = new TarsInterfaceContext('demo', $generatorContext);
-        $context->setServantName('app.server.HelloObj');
+        $this->assertSame('ErpObj', $context->getSimpleServantName());
+        $this->assertSame('zhidou-client', $context->getServerName());
+        $this->assertSame('ErpObj.zhidou-client', $context->getServantName());
+    }
 
-        $this->assertSame('HelloObj', $context->getSimpleServantName());
-        $this->assertSame('app.server', $context->getServerName());
-        $this->assertSame('app.server.HelloObj', $context->getServantName());
+    public function testNamespaceMayContainDots(): void
+    {
+        $context = $this->createContext('CalculatorObj.demo.winwin');
+
+        $this->assertSame('CalculatorObj', $context->getSimpleServantName());
+        $this->assertSame('demo.winwin', $context->getServerName());
     }
 
     public function testServantNameWithoutDot(): void
     {
+        $context = $this->createContext('HelloObj');
+
+        $this->assertSame('HelloObj', $context->getSimpleServantName());
+        $this->assertNull($context->getServerName());
+    }
+
+    private function createContext(string $servantName): TarsInterfaceContext
+    {
         $twig = new Environment(new FilesystemLoader(__DIR__.'/../../resources/views'));
         $config = GeneratorConfig::fromArray([
             'namespace' => 'App\\JsonRpc',
@@ -46,9 +51,8 @@ class TarsInterfaceContextTest extends TestCase
         $generatorContext = new TarsGeneratorContext(new InMemoryGenerateStrategy($twig, $config), false);
 
         $context = new TarsInterfaceContext('demo', $generatorContext);
-        $context->setServantName('HelloObj');
+        $context->setServantName($servantName);
 
-        $this->assertSame('HelloObj', $context->getSimpleServantName());
-        $this->assertNull($context->getServerName());
+        return $context;
     }
 }

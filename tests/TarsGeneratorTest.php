@@ -204,6 +204,18 @@ class TarsGeneratorTest extends TestCase
         $this->assertStringContainsString('@deprecated use findV2', $code);
     }
 
+    public function testSingleLineParamDocBlockIsNotDuplicated(): void
+    {
+        $file = __DIR__.'/fixtures/single-line-param.tars';
+        $generator = new TarsGenerator($this->createContext(protocol: GeneratorConfig::PROTOCOL_JSONRPC)->withFile($file));
+        $generator->generate();
+
+        $codes = $this->generateStrategy->getCodes();
+        $code = (string) array_values($codes)[0];
+        $this->assertSame(1, substr_count($code, '@param int $id'));
+        $this->assertStringNotContainsString('@tars-', $code);
+    }
+
     public function testByteFieldDefaultValue(): void
     {
         $file = __DIR__.'/fixtures/byte_field.tars';

@@ -1,0 +1,8 @@
+module demo
+{
+    interface Hello
+    {
+        /** @param int $id */
+        string find(int id);
+    };
+};

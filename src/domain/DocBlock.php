@@ -39,7 +39,8 @@ class DocBlock implements Iterator
             if (1 === preg_match('#^/\*\*\s*(.+?)\s*\*/$#s', $docBlock, $m)) {
                 $content = trim($m[1]);
                 if ('' !== $content) {
-                    $lines[] = $content;
+                    // 与多行分支保持一致：@var/@return/@param 归一化，避免模板重复输出
+                    $lines[] = preg_replace('#@(var|return|param)\s+#', '@tars-$1 ', $content) ?? $content;
                 }
             }
         } else {

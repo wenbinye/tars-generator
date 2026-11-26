@@ -238,4 +238,12 @@ DOC);
 
         $this->assertSame(['@deprecated use bar'], iterator_to_array($docBlock));
     }
+
+    public function testSingleLineParamTagIsNormalized(): void
+    {
+        $docBlock = DocBlock::create('/** @param int $id */');
+
+        $this->assertSame(['@tars-param int $id'], iterator_to_array($docBlock));
+        $this->assertNull($docBlock->getSummary());
+    }
 }

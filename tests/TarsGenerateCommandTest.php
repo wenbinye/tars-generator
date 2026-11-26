@@ -114,6 +114,18 @@ TARS);
         (new CommandTester(new TarsGenerateCommand()))->execute([]);
     }
 
+    public function testSyntaxErrorInIncludeReportsPosition(): void
+    {
+        file_put_contents($this->projectDir.'/tars/servant/includes/broken.tars', "module {\n");
+
+        try {
+            (new CommandTester(new TarsGenerateCommand()))->execute([]);
+            $this->fail('A broken include file should be reported');
+        } catch (RuntimeException $e) {
+            $this->assertStringContainsString('broken.tars: line 1:', $e->getMessage());
+        }
+    }
+
     private function writeConfig(string $tarsPath): void
     {
         file_put_contents($this->projectDir.'/tars/config.json', json_encode([

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace tars;
 
-use Antlr\Antlr4\Runtime\CommonTokenStream;
 use Antlr\Antlr4\Runtime\InputStream;
 use Antlr\Antlr4\Runtime\Tree\ParseTreeWalker;
 use InvalidArgumentException;
@@ -20,8 +19,6 @@ use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Logger\ConsoleLogger;
 use Symfony\Component\Console\Output\OutputInterface;
-use tars\parse\TarsLexer;
-use tars\parse\TarsParser;
 use Twig\Environment;
 use Twig\Loader\FilesystemLoader;
 use Webmozart\Assert\Assert;
@@ -324,14 +321,7 @@ class TarsGenerateCommand extends Command
         foreach ($includePaths as $file) {
             $content = file_get_contents($file);
             Assert::string($content);
-            $parser = new TarsParser(new CommonTokenStream(new TarsLexer(InputStream::fromString($content))));
-            $parser->setBuildParseTree(true);
-            $tree = $parser->root();
-
-            $errorCount = $parser->getNumberOfSyntaxErrors();
-            if ($errorCount > 0) {
-                throw new RuntimeException(sprintf('Syntax error in %s: %d error(s)', $file, $errorCount));
-            }
+            [$tree] = TarsFileParser::parse(InputStream::fromString($content), $file);
             ParseTreeWalker::default()->walk($listener, $tree);
         }
 

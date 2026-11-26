@@ -85,7 +85,7 @@ mapType: 'map' '<' keyType=type ',' valueType=type '>';
 
 customType: Identifier | moduleName '.' Identifier;
 
-value: Int | Float | String;
+value: Int | Float | String | Bool;
 
 primitiveType: voidType
     | boolType
@@ -135,6 +135,9 @@ floatType: 'float';
 doubleType: 'double';
 
 stringType: 'string';
+
+//------ Booleans（需先于 Identifier 定义，否则 true/false 会被识别为标识符）
+Bool : 'true' | 'false' ;
 
 //------ Identifiers
 Identifier : Identifier_Letter (Identifier_Letter | Digit)* ;

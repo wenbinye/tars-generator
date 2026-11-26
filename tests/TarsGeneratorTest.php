@@ -269,6 +269,35 @@ class TarsGeneratorTest extends TestCase
         $this->assertStringNotContainsString('@tars-', $code);
     }
 
+    public function testBoolLiteralValuesAreAccepted(): void
+    {
+        $file = __DIR__.'/fixtures/bool_literal.tars';
+        $generator = new TarsGenerator($this->createContext(protocol: GeneratorConfig::PROTOCOL_JSONRPC)->withFile($file));
+        $generator->generate();
+
+        $codes = $this->generateStrategy->getCodes();
+        $struct = (string) ($codes['/tmp/src/integration/demo/Flag.php'] ?? '');
+        $this->assertStringContainsString('$isEmptyPass = false', $struct);
+        $this->assertStringContainsString('$verbose = true', $struct);
+        $this->assertStringContainsString('public const ENABLED = true;', (string) ($codes['/tmp/src/integration/demo/Constants.php'] ?? ''));
+    }
+
+    public function testDollarPrefixedParameterNameIsTolerated(): void
+    {
+        // 真实项目的 tars 文件里常见 `$param` 写法，$ 被词法分析跳过后参数名照常解析
+        $file = '/tmp/tars-gen-dollar-param.tars';
+        file_put_contents($file, 'module demo { struct Req { 0 require int id; }; interface Hello { void save(Req $req); }; };');
+        $generator = new TarsGenerator($this->createContext(protocol: GeneratorConfig::PROTOCOL_JSONRPC)->withFile($file));
+
+        try {
+            $generator->generate();
+            $code = (string) ($this->generateStrategy->getCodes()['/tmp/src/integration/demo/HelloServant.php'] ?? '');
+            $this->assertStringContainsString('public function save(Req $req): void;', $code);
+        } finally {
+            @unlink($file);
+        }
+    }
+
     public function testByteFieldDefaultValue(): void
     {
         $file = __DIR__.'/fixtures/byte_field.tars';

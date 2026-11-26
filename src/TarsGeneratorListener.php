@@ -27,6 +27,14 @@ use Webmozart\Assert\Assert;
 class TarsGeneratorListener extends TarsBaseListener
 {
     /**
+     * 描述中用于区分类型与参数名的类型关键字.
+     */
+    private const TYPE_KEYWORDS = [
+        'void', 'bool', 'byte', 'short', 'int', 'long', 'float', 'double', 'string',
+        'unsigned', 'vector', 'map',
+    ];
+
+    /**
      * @var string
      */
     private string $moduleName;
@@ -256,20 +264,27 @@ class TarsGeneratorListener extends TarsBaseListener
             if (false === $parts) {
                 continue;
             }
-            $depth = 0;
-            $typeEnd = null;
+            // 类型由类型关键字或泛型片段组成（unsigned int、map<string, string> 等），
+            // 第一个不属于类型的 token 即参数名
+            $nameToken = null;
+            $nameIndex = 0;
             foreach ($parts as $index => $token) {
-                $depth += substr_count($token, '<') - substr_count($token, '>');
-                if ($depth <= 0 && !str_ends_with($token, ',')) {
-                    $typeEnd = $index;
-                    break;
+                $isTypePart = in_array(strtolower($token), self::TYPE_KEYWORDS, true)
+                    || str_contains($token, '<')
+                    || str_contains($token, '>')
+                    || str_ends_with($token, ',');
+                if ($isTypePart) {
+                    continue;
                 }
+                $nameToken = $token;
+                $nameIndex = $index;
+                break;
             }
-            if (null === $typeEnd || !isset($parts[$typeEnd + 1])) {
+            if (null === $nameToken) {
                 continue;
             }
-            $name = ltrim($parts[$typeEnd + 1], '$');
-            $description = trim(implode(' ', array_slice($parts, $typeEnd + 2)));
+            $name = ltrim($nameToken, '$');
+            $description = trim(implode(' ', array_slice($parts, $nameIndex + 1)));
             if ('' !== $name && '' !== $description) {
                 $descriptions[$name] = $description;
             }

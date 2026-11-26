@@ -1,0 +1,10 @@
+module demo
+{
+    interface Hello
+    {
+        /**
+         * @param unsigned int count 数量
+         */
+        string count(unsigned int count);
+    };
+};

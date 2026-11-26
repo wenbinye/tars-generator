@@ -216,6 +216,17 @@ class TarsGeneratorTest extends TestCase
         $this->assertStringNotContainsString('@tars-', $code);
     }
 
+    public function testParamDescriptionWithUnsignedType(): void
+    {
+        $file = __DIR__.'/fixtures/param-unsigned.tars';
+        $generator = new TarsGenerator($this->createContext(protocol: GeneratorConfig::PROTOCOL_JSONRPC)->withFile($file));
+        $generator->generate();
+
+        $codes = $this->generateStrategy->getCodes();
+        $code = (string) array_values($codes)[0];
+        $this->assertStringContainsString('$count 数量', $code);
+    }
+
     public function testByteFieldDefaultValue(): void
     {
         $file = __DIR__.'/fixtures/byte_field.tars';

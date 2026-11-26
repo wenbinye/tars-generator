@@ -7,7 +7,7 @@ namespace tars\domain;
 class TarsEnum
 {
     /**
-     * @var array
+     * @var array<int, array{name: string, value: int}>
      */
     private array $enumerators = [];
 
@@ -39,7 +39,7 @@ class TarsEnum
     }
 
     /**
-     * @return array
+     * @return array<int, array{name: string, value: int}>
      */
     public function getEnumerators(): array
     {

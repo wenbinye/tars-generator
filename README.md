@@ -283,7 +283,7 @@ make gen ANTLR="java -jar /tmp/antlr-4.13.2-complete.jar"
 
 ```bash
 composer install
-composer lint   # phpstan（level 8 + strict rules）
+composer lint   # phpstan（level 9 + strict rules）
 composer test   # phpunit
 ```
 

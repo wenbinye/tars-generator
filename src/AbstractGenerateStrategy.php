@@ -109,6 +109,9 @@ abstract class AbstractGenerateStrategy implements GenerateStrategy, LoggerAware
         return $template;
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     protected function extractContext(domain\AbstractContext $context): array
     {
         $vars = get_object_vars($context);

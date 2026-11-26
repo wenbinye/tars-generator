@@ -18,7 +18,7 @@ use Webmozart\Assert\Assert;
 class TarsModule
 {
     /**
-     * @var array
+     * @var array<int, array{0: string, 1: DefinitionContext, 2: string}>
      */
     private array $definitions = [];
 
@@ -47,16 +47,21 @@ class TarsModule
         $this->definitions[] = [$leftText, $definition, $rightText];
     }
 
+    /**
+     * @param array{0: string, 1: DefinitionContext, 2: string} $item
+     */
     private function getDefinitionIndex(array $item): int
     {
         $definition = $item[1];
-        Assert::isInstanceOf($definition, DefinitionContext::class);
         $child = $definition->getChild(0);
         Assert::notNull($child);
 
         return self::DEFINITION_INDEX[get_class($child)];
     }
 
+    /**
+     * @return array<int, array{0: string, 1: DefinitionContext, 2: string}>
+     */
     private function sortDefinitions(): array
     {
         $definitions = $this->definitions;

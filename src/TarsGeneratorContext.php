@@ -48,7 +48,7 @@ class TarsGeneratorContext
     }
 
     /**
-     * @return array
+     * @return array<string, string>
      */
     public function getServants(): array
     {

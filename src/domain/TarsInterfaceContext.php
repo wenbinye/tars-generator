@@ -73,6 +73,9 @@ class TarsInterfaceContext extends AbstractContext
         return $this->parseServantName()[0];
     }
 
+    /**
+     * @return array{0: string, 1: string|null}
+     */
     private function parseServantName(): array
     {
         $pos = strrpos($this->servantName, '.');

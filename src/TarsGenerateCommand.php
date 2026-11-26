@@ -13,6 +13,7 @@ use Psr\Log\LoggerInterface;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use RuntimeException;
+use SplFileInfo;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
@@ -69,11 +70,15 @@ class TarsGenerateCommand extends Command
         if (null === $tarsPath) {
             throw new InvalidArgumentException('Arguments tars-path is required');
         }
+        Assert::isArray($tarsPath);
         $servant = true !== $input->getOption('client');
         $namespace = $input->getOption('namespace');
         $outputPath = $input->getOption('output-path');
         $servants = [];
-        foreach ($input->getOption('servants') as $pair) {
+        $servantOptions = $input->getOption('servants');
+        Assert::isArray($servantOptions);
+        foreach ($servantOptions as $pair) {
+            Assert::string($pair);
             list($name, $servantName) = explode('=', $pair);
             $servants[$name] = $servantName;
         }
@@ -90,6 +95,7 @@ class TarsGenerateCommand extends Command
         $generatorStrategy->setLogger($this->logger);
         $context = new TarsGeneratorContext($generatorStrategy, $servant, $servants);
         foreach ($tarsPath as $path) {
+            Assert::string($path);
             $this->generate($context, $path, null);
         }
     }
@@ -115,13 +121,20 @@ class TarsGenerateCommand extends Command
         } catch (JsonException $e) {
             throw new RuntimeException("Fail to load $projectPath/composer.json because of ".$e);
         }
-        if (empty($composerJson['autoload']['psr-4'])) {
+        Assert::isArray($composerJson);
+        $autoload = $composerJson['autoload'] ?? null;
+        Assert::isArray($autoload);
+        $psr4Rules = $autoload['psr-4'] ?? null;
+        if (!is_array($psr4Rules) || [] === $psr4Rules) {
             throw new RuntimeException('No psr-4 autoload rule in composer.json');
         }
 
-        $autoload = $composerJson['autoload']['psr-4'];
-        $psr4Namespace = trim((string) array_keys($autoload)[0], '\\');
-        $psr4Path = rtrim((string) array_values($autoload)[0], '/');
+        $psr4NamespaceValue = array_keys($psr4Rules)[0];
+        $psr4PathValue = array_values($psr4Rules)[0];
+        Assert::string($psr4NamespaceValue);
+        Assert::string($psr4PathValue);
+        $psr4Namespace = trim($psr4NamespaceValue, '\\');
+        $psr4Path = rtrim($psr4PathValue, '/');
         $options = $this->loadConfig($projectPath, $composerJson);
 
         $cache = new TarsGeneratorCache(
@@ -132,13 +145,17 @@ class TarsGenerateCommand extends Command
         $this->mergeServantFiles($projectPath, $cache);
 
         foreach (['client', 'servant', 'jsonrpc'] as $type) {
-            $config = $options[$type] ?? [];
-            if (isset($config[0])) {
-                foreach ($config as $oneConfig) {
+            $typeConfig = $options[$type] ?? [];
+            if (!is_array($typeConfig)) {
+                $typeConfig = [];
+            }
+            if (isset($typeConfig[0])) {
+                foreach ($typeConfig as $oneConfig) {
+                    Assert::isArray($oneConfig);
                     $this->generateOne($type, $oneConfig, $cache, $psr4Namespace, $psr4Path);
                 }
             } else {
-                $this->generateOne($type, $config, $cache, $psr4Namespace, $psr4Path);
+                $this->generateOne($type, $typeConfig, $cache, $psr4Namespace, $psr4Path);
             }
         }
     }
@@ -167,8 +184,13 @@ class TarsGenerateCommand extends Command
         }
         $includeDir = $skipIncludes ? $this->normalizePath($path.'/includes') : null;
         $dirIterator = new RecursiveDirectoryIterator($path);
-        foreach (new RecursiveIteratorIterator($dirIterator) as $file => $fileInfo) {
-            if (!is_file($file) || false === strrpos($file, '.tars')) {
+        foreach (new RecursiveIteratorIterator($dirIterator) as $fileInfo) {
+            Assert::isInstanceOf($fileInfo, SplFileInfo::class);
+            if (!$fileInfo->isFile()) {
+                continue;
+            }
+            $file = $fileInfo->getPathname();
+            if (false === strrpos($file, '.tars')) {
                 continue;
             }
             $realPath = $this->normalizePath($file);
@@ -180,42 +202,62 @@ class TarsGenerateCommand extends Command
     }
 
     /**
+     * @param array<array-key, mixed> $config
+     *
      * @throws JsonException
      */
     private function generateOne(string $type, array $config, TarsGeneratorCache $cache, string $psr4Namespace, string $psr4Path): void
     {
         $servant = 'servant' === $type;
-        $path = $config['tars_path'] ?? self::TARS_FILE_PATH.'/'.$type;
+        $configuredPath = $config['tars_path'] ?? null;
+        $hasConfiguredPath = is_string($configuredPath);
+        $path = $hasConfiguredPath ? $configuredPath : self::TARS_FILE_PATH.'/'.$type;
         if ($path === $type && !is_dir($path)) {
             $path = self::TARS_FILE_PATH.'/'.$type;
         }
         if (!is_dir($path)) {
-            if (isset($config['tars_path'])) {
+            if ($hasConfiguredPath) {
                 throw new RuntimeException("tars definition file path '$path' for $type does not exist");
             }
 
             return;
         }
-        $config['psr4_namespace'] = $config['psr4_namespace'] ?? $config['namespace'] ?? $psr4Namespace;
-        if (!isset($config['namespace'])) {
-            $config['namespace'] = ($psr4Namespace.($servant ? '\\servant' : '\\integration'));
+        $namespace = $config['namespace'] ?? null;
+        $psr4NamespaceOption = $config['psr4_namespace'] ?? null;
+        $config['psr4_namespace'] = is_string($psr4NamespaceOption)
+            ? $psr4NamespaceOption
+            : (is_string($namespace) ? $namespace : $psr4Namespace);
+        $config['namespace'] = is_string($namespace)
+            ? $namespace
+            : ($psr4Namespace.($servant ? '\\servant' : '\\integration'));
+        $output = $config['output'] ?? null;
+        $config['output'] = is_string($output) ? $output : $psr4Path;
+        $flat = $config['flat'] ?? null;
+        $config['flat'] = is_bool($flat) ? $flat : $servant;
+        $protocol = $config['protocol'] ?? null;
+        $config['protocol'] = is_string($protocol) ? $protocol : ('jsonrpc' === $type ? 'jsonrpc' : 'tars');
+
+        $servants = [];
+        $servantConfig = $config['servants'] ?? null;
+        if (is_array($servantConfig)) {
+            foreach ($servantConfig as $name => $servantName) {
+                if (is_string($name) && is_string($servantName)) {
+                    $servants[$name] = $servantName;
+                }
+            }
         }
-        if (!isset($config['output'])) {
-            $config['output'] = $psr4Path;
-        }
-        if (!isset($config['flat'])) {
-            $config['flat'] = $servant;
-        }
-        if (!isset($config['protocol'])) {
-            $config['protocol'] = 'jsonrpc' === $type ? 'jsonrpc' : 'tars';
-        }
+
         $generatorStrategy = new FileGenerateStrategy($this->createTwig(), GeneratorConfig::fromArray($config));
         $generatorStrategy->setLogger($this->logger);
-        $context = new TarsGeneratorContext($generatorStrategy, $servant, $config['servants'] ?? []);
+        $context = new TarsGeneratorContext($generatorStrategy, $servant, $servants);
         $this->generate($context, $path, $cache, $servant);
     }
 
     /**
+     * @param array<array-key, mixed> $composerJson
+     *
+     * @return array<array-key, mixed>
+     *
      * @throws JsonException
      */
     private function loadConfig(string $projectPath, array $composerJson): array
@@ -232,9 +274,11 @@ class TarsGenerateCommand extends Command
         }
 
         // 兼容旧版通过 composer.json extra.tars.generator 配置的方式
-        $extra = $composerJson['extra']['tars']['generator'] ?? [];
+        $extra = $composerJson['extra'] ?? null;
+        $tarsExtra = is_array($extra) ? ($extra['tars'] ?? null) : null;
+        $generatorExtra = is_array($tarsExtra) ? ($tarsExtra['generator'] ?? null) : null;
 
-        return is_array($extra) ? $extra : [];
+        return is_array($generatorExtra) ? $generatorExtra : [];
     }
 
     /**
@@ -257,7 +301,7 @@ class TarsGenerateCommand extends Command
     {
         $includeDir = $projectPath.'/'.self::TARS_FILE_PATH.'/servant/includes';
         $includeFiles = glob($includeDir.'/*.tars');
-        if (false === $includeFiles || empty($includeFiles)) {
+        if (false === $includeFiles || [] === $includeFiles) {
             return;
         }
 
@@ -319,12 +363,17 @@ class TarsGenerateCommand extends Command
         $cache->setIncludeSignature($signature);
     }
 
+    /**
+     * @param array<array-key, mixed> $options
+     */
     private function configFingerprint(array $options, string $psr4Namespace, string $psr4Path): string
     {
         return md5(json_encode([$options, $psr4Namespace, $psr4Path], JSON_THROW_ON_ERROR));
     }
 
     /**
+     * @param array<array-key, mixed> $options
+     *
      * @return string[]
      */
     private function collectOutputDirs(array $options, string $psr4Path): array
@@ -341,10 +390,11 @@ class TarsGenerateCommand extends Command
                     continue;
                 }
                 $tarsPath = $config['tars_path'] ?? self::TARS_FILE_PATH.'/'.$type;
-                if (!is_dir($tarsPath)) {
+                if (!is_string($tarsPath) || !is_dir($tarsPath)) {
                     continue;
                 }
-                $dirs[] = $config['output'] ?? $psr4Path;
+                $outputDir = $config['output'] ?? $psr4Path;
+                $dirs[] = is_string($outputDir) ? $outputDir : $psr4Path;
             }
         }
 

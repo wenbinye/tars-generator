@@ -9,10 +9,6 @@ use tars\parse\Context\PrimitiveTypeContext;
 
 class TarsPrimitiveType implements TarsType
 {
-    private const TYPES = [
-        'void', 'bool', 'byte', 'short', 'int', 'long', 'float', 'double', 'string',
-    ];
-
     private const TYPE_MAP = [
         'void' => 'void',
         'bool' => 'bool',
@@ -58,9 +54,19 @@ class TarsPrimitiveType implements TarsType
 
     public static function create(PrimitiveTypeContext $type): self
     {
-        foreach (self::TYPES as $typeName) {
-            $method = $typeName.'Type';
-            if (null !== $type->$method()) {
+        $types = [
+            'void' => $type->voidType(),
+            'bool' => $type->boolType(),
+            'byte' => $type->byteType(),
+            'short' => $type->shortType(),
+            'int' => $type->intType(),
+            'long' => $type->longType(),
+            'float' => $type->floatType(),
+            'double' => $type->doubleType(),
+            'string' => $type->stringType(),
+        ];
+        foreach ($types as $typeName => $typeContext) {
+            if (null !== $typeContext) {
                 return new self($typeName);
             }
         }

@@ -11,6 +11,9 @@ class InMemoryGenerateStrategy extends AbstractGenerateStrategy
      */
     private array $codes = [];
 
+    /**
+     * @return array<string, string>
+     */
     public function getCodes(): array
     {
         return $this->codes;

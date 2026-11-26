@@ -80,7 +80,7 @@ class TarsGeneratorListener extends TarsBaseListener
 
     public function exitModuleDef(Context\ModuleDefContext $context): void
     {
-        if (!empty($this->constContext->getConstants())) {
+        if ([] !== $this->constContext->getConstants()) {
             $this->constContext->generate();
         }
     }

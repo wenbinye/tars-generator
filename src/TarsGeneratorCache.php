@@ -50,10 +50,13 @@ class TarsGeneratorCache
                 return false;
             }
         }
-        if (!isset($this->cache['hashes'][$file]) || $this->cache['hashes'][$file] !== $this->hash($file)) {
+        $hashes = $this->cache['hashes'] ?? [];
+        $hash = is_array($hashes) ? ($hashes[$file] ?? null) : null;
+        if (!is_string($hash) || $hash !== $this->hash($file)) {
             return false;
         }
-        $outputs = $this->cache['outputs'][$file] ?? [];
+        $allOutputs = $this->cache['outputs'] ?? [];
+        $outputs = is_array($allOutputs) ? ($allOutputs[$file] ?? []) : [];
         if (is_array($outputs)) {
             foreach ($outputs as $output) {
                 if (is_string($output) && !is_file($output)) {
@@ -70,10 +73,21 @@ class TarsGeneratorCache
      */
     public function add(string $file, array $outputs = []): void
     {
-        $this->cache['hashes'][$file] = $this->hash($file);
-        $existing = $this->cache['outputs'][$file] ?? [];
-        $existing = is_array($existing) ? $existing : [];
-        $this->cache['outputs'][$file] = array_values(array_unique(array_merge($existing, $outputs)));
+        $hashes = $this->cache['hashes'] ?? [];
+        if (!is_array($hashes)) {
+            $hashes = [];
+        }
+        $hashes[$file] = $this->hash($file);
+        $this->cache['hashes'] = $hashes;
+
+        $allOutputs = $this->cache['outputs'] ?? [];
+        if (!is_array($allOutputs)) {
+            $allOutputs = [];
+        }
+        $existing = $allOutputs[$file] ?? [];
+        $existing = is_array($existing) ? array_values(array_filter($existing, 'is_string')) : [];
+        $allOutputs[$file] = array_values(array_unique(array_merge($existing, $outputs)));
+        $this->cache['outputs'] = $allOutputs;
         $this->save();
     }
 

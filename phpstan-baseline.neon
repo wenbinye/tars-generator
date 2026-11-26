@@ -1,12 +1,7 @@
 parameters:
 	ignoreErrors:
+		# extractContext() 通过 get_class_methods() 动态调用模板所需 getter，无法静态推断
 		-
 			message: "#^Variable method call on tars\\\\domain\\\\AbstractContext\\.$#"
 			count: 1
 			path: src/AbstractGenerateStrategy.php
-
-		-
-			message: "#^Variable method call on tars\\\\parse\\\\Context\\\\PrimitiveTypeContext\\.$#"
-			count: 1
-			path: src/domain/TarsPrimitiveType.php
-

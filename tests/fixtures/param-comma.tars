@@ -1,0 +1,10 @@
+module demo
+{
+    interface Hello
+    {
+        /**
+         * @param int $count, 数量
+         */
+        string count(int count);
+    };
+};

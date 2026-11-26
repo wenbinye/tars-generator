@@ -54,7 +54,8 @@ class DocBlock implements Iterator
                     $content = preg_replace('#\*/\s*$#', '', $content) ?? '';
                     $trimmed = trim($content, "* \t");
                     if ('' !== $trimmed) {
-                        $lines[] = $trimmed;
+                        // 首行同样需要归一化标签，否则模板会把它与自身生成的 @param/@return 重复输出
+                        $lines[] = preg_replace('#@(var|return|param)\s+#', '@tars-\1 ', $trimmed) ?? $trimmed;
                     }
                     continue;
                 }

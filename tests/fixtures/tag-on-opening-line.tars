@@ -1,0 +1,10 @@
+module demo
+{
+    interface Hello
+    {
+        /** @param int $id 编号
+         * @return string 结果
+         */
+        string find(int id);
+    };
+};

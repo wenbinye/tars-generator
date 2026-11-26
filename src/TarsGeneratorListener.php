@@ -27,14 +27,6 @@ use Webmozart\Assert\Assert;
 class TarsGeneratorListener extends TarsBaseListener
 {
     /**
-     * 描述中用于区分类型与参数名的类型关键字.
-     */
-    private const TYPE_KEYWORDS = [
-        'void', 'bool', 'byte', 'short', 'int', 'long', 'float', 'double', 'string',
-        'unsigned', 'vector', 'map',
-    ];
-
-    /**
      * @var string
      */
     private string $moduleName;
@@ -215,7 +207,7 @@ class TarsGeneratorListener extends TarsBaseListener
 
         // Extract @param descriptions from raw text BEFORE DocBlock::create()
         // (create() rewrites @param prefix to @tars-param, destroying the raw description text)
-        $paramDescriptions = $this->extractParamDescriptions($rawDoc);
+        $paramDescriptions = $this->extractParamDescriptions($rawDoc, $operation);
 
         // Set descriptions on TarsParameter objects
         foreach ($operation->getParameters() as $param) {
@@ -243,14 +235,20 @@ class TarsGeneratorListener extends TarsBaseListener
     /**
      * 从原始 docblock 中提取 @param 描述。
      *
-     * 参数名允许可选的 $ 前缀；类型可以包含空格（如 map<string, string>）。
+     * 行格式为「@param 类型 参数名 描述」。类型可以是自定义类型、含空格的
+     * unsigned int 或泛型，无法靠关键字与参数名区分，因此用操作的真实参数名
+     * 定位参数名 token（可带 $ 前缀、尾随逗号），其后的内容即描述。
      *
      * @return array<string, string>
      */
-    private function extractParamDescriptions(string $rawDoc): array
+    private function extractParamDescriptions(string $rawDoc, TarsOperation $operation): array
     {
         $descriptions = [];
-        if (preg_match_all('/@param[^\S\n]+([^\n]*)/', $rawDoc, $matches) < 1) {
+        $names = [];
+        foreach ($operation->getParameters() as $parameter) {
+            $names[$parameter->getName()] = true;
+        }
+        if ([] === $names || preg_match_all('/@param[^\S\n]+([^\n]*)/', $rawDoc, $matches) < 1) {
             return $descriptions;
         }
         foreach ($matches[1] as $rawLine) {
@@ -264,29 +262,17 @@ class TarsGeneratorListener extends TarsBaseListener
             if (false === $parts) {
                 continue;
             }
-            // 类型由类型关键字或泛型片段组成（unsigned int、map<string, string> 等），
-            // 第一个不属于类型的 token 即参数名
-            $nameToken = null;
-            $nameIndex = 0;
             foreach ($parts as $index => $token) {
-                $isTypePart = in_array(strtolower($token), self::TYPE_KEYWORDS, true)
-                    || str_contains($token, '<')
-                    || str_contains($token, '>')
-                    || str_ends_with($token, ',');
-                if ($isTypePart) {
+                $name = ltrim(rtrim($token, ','), '$');
+                if (!isset($names[$name])) {
                     continue;
                 }
-                $nameToken = $token;
-                $nameIndex = $index;
+                $description = trim(implode(' ', array_slice($parts, $index + 1)));
+                if ('' !== $description) {
+                    $descriptions[$name] = $description;
+                }
+
                 break;
-            }
-            if (null === $nameToken) {
-                continue;
-            }
-            $name = ltrim($nameToken, '$');
-            $description = trim(implode(' ', array_slice($parts, $nameIndex + 1)));
-            if ('' !== $name && '' !== $description) {
-                $descriptions[$name] = $description;
             }
         }
 

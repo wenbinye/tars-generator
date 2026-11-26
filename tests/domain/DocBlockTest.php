@@ -239,6 +239,13 @@ DOC);
         $this->assertSame(['@deprecated use bar'], iterator_to_array($docBlock));
     }
 
+    public function testTagOnOpeningLineOfMultiLineDocBlockIsNormalized(): void
+    {
+        $docBlock = DocBlock::create("/** @param int \$id 编号\n * @return string\n */");
+
+        $this->assertSame(['@tars-param int $id 编号', '@tars-return string'], iterator_to_array($docBlock));
+    }
+
     public function testSingleLineParamTagIsNormalized(): void
     {
         $docBlock = DocBlock::create('/** @param int $id */');

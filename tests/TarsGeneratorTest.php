@@ -227,6 +227,48 @@ class TarsGeneratorTest extends TestCase
         $this->assertStringContainsString('$count 数量', $code);
     }
 
+    public function testParamDescriptionWithCustomType(): void
+    {
+        $file = __DIR__.'/fixtures/param-custom-type.tars';
+        $generator = new TarsGenerator($this->createContext(protocol: GeneratorConfig::PROTOCOL_JSONRPC)->withFile($file));
+        $generator->generate();
+
+        $code = (string) array_values($this->generateStrategy->getCodes())[1];
+        $this->assertStringContainsString('@param EmployeeDTO $employee 员工对象', $code);
+    }
+
+    public function testParamDescriptionAfterComma(): void
+    {
+        $file = __DIR__.'/fixtures/param-comma.tars';
+        $generator = new TarsGenerator($this->createContext(protocol: GeneratorConfig::PROTOCOL_JSONRPC)->withFile($file));
+        $generator->generate();
+
+        $code = (string) array_values($this->generateStrategy->getCodes())[0];
+        $this->assertStringContainsString('@param int $count 数量', $code);
+    }
+
+    public function testTagOnOpeningLineIsNotDuplicated(): void
+    {
+        $file = __DIR__.'/fixtures/tag-on-opening-line.tars';
+        $generator = new TarsGenerator($this->createContext(protocol: GeneratorConfig::PROTOCOL_JSONRPC)->withFile($file));
+        $generator->generate();
+
+        $code = (string) array_values($this->generateStrategy->getCodes())[0];
+        $this->assertSame(1, substr_count($code, '@param int $id 编号'));
+        $this->assertSame(1, substr_count($code, '@return string'));
+    }
+
+    public function testTarsProtocolKeepsOriginalTagNames(): void
+    {
+        $file = __DIR__.'/fixtures/single-line-param.tars';
+        $generator = new TarsGenerator($this->createContext()->withFile($file));
+        $generator->generate();
+
+        $code = (string) array_values($this->generateStrategy->getCodes())[0];
+        $this->assertStringContainsString('@param int $id', $code);
+        $this->assertStringNotContainsString('@tars-', $code);
+    }
+
     public function testByteFieldDefaultValue(): void
     {
         $file = __DIR__.'/fixtures/byte_field.tars';

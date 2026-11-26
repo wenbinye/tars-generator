@@ -1,0 +1,15 @@
+module demo
+{
+    struct EmployeeDTO
+    {
+        0 require int id;
+    };
+
+    interface Hello
+    {
+        /**
+         * @param EmployeeDTO employee 员工对象
+         */
+        EmployeeDTO find(EmployeeDTO employee);
+    };
+};

@@ -8,17 +8,15 @@ use JsonException;
 
 class TarsGeneratorCache
 {
-    private const VERSION = TarsGenerator::VERSION.'#1738600ba43a1c4349e5c3553425cf89dd05d5ec';
+    /**
+     * 生成逻辑变更时必须同步修改该 hash，否则旧缓存命中会导致新逻辑不生效。
+     */
+    private const VERSION = TarsGenerator::VERSION.'#d7f3b1a95c2e4f60b8d1c7e93a5f28d4b6e0c1a7';
 
     /**
      * @var array<string, mixed>
      */
     private array $cache;
-
-    /**
-     * @var string[]
-     */
-    private array $outputDirs = [];
 
     private readonly string $version;
 
@@ -35,21 +33,8 @@ class TarsGeneratorCache
         }
     }
 
-    /**
-     * @param string[] $dirs 生成产物所在目录，任一目录不存在时视为缓存未命中
-     */
-    public function setOutputDirs(array $dirs): void
-    {
-        $this->outputDirs = $dirs;
-    }
-
     public function isHit(string $file): bool
     {
-        foreach ($this->outputDirs as $dir) {
-            if (!is_dir($dir)) {
-                return false;
-            }
-        }
         $hashes = $this->cache['hashes'] ?? [];
         $hash = is_array($hashes) ? ($hashes[$file] ?? null) : null;
         if (!is_string($hash) || $hash !== $this->hash($file)) {

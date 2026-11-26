@@ -50,22 +50,6 @@ class TarsGeneratorCacheTest extends TestCase
         $this->assertFalse($otherCache->isHit($tarsFile));
     }
 
-    public function testMissingOutputDirInvalidatesCache(): void
-    {
-        $tarsFile = $this->dir.'/a.tars';
-        file_put_contents($tarsFile, 'module a {};');
-        $outputDir = $this->dir.'/out';
-
-        $cache = new TarsGeneratorCache($this->dir.'/.tars-gen.cache');
-        $cache->setOutputDirs([$outputDir]);
-        $cache->add($tarsFile);
-
-        $this->assertFalse($cache->isHit($tarsFile));
-
-        mkdir($outputDir);
-        $this->assertTrue($cache->isHit($tarsFile));
-    }
-
     public function testMissingOutputInvalidatesCache(): void
     {
         $tarsFile = $this->dir.'/a.tars';

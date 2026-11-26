@@ -141,8 +141,7 @@ class TarsGenerateCommand extends Command
             $projectPath.'/.tars-gen.cache',
             $this->configFingerprint($options, $psr4Namespace, $psr4Path)
         );
-        $cache->setOutputDirs($this->collectOutputDirs($options, $psr4Path));
-        $this->mergeServantFiles($projectPath, $cache);
+        $this->mergeServantFiles($projectPath, $cache, $this->servantTarsPath($options));
 
         foreach (['client', 'servant', 'jsonrpc'] as $type) {
             $typeConfig = $options[$type] ?? [];
@@ -297,9 +296,9 @@ class TarsGenerateCommand extends Command
     /**
      * @throws JsonException
      */
-    private function mergeServantFiles(string $projectPath, TarsGeneratorCache $cache): void
+    private function mergeServantFiles(string $projectPath, TarsGeneratorCache $cache, string $servantPath): void
     {
-        $includeDir = $projectPath.'/'.self::TARS_FILE_PATH.'/servant/includes';
+        $includeDir = $projectPath.'/'.$servantPath.'/includes';
         $includeFiles = glob($includeDir.'/*.tars');
         if (false === $includeFiles || [] === $includeFiles) {
             return;
@@ -337,7 +336,7 @@ class TarsGenerateCommand extends Command
         }
 
         // 合并结果写入独立目录，避免覆盖用户手写的 servant .tars 文件
-        $mergedDir = $projectPath.'/'.self::TARS_FILE_PATH.'/servant/.generated';
+        $mergedDir = $projectPath.'/'.$servantPath.'/.generated';
         if (!is_dir($mergedDir) && !mkdir($mergedDir, 0777, true) && !is_dir($mergedDir)) {
             throw new RuntimeException("Cannot create directory $mergedDir");
         }
@@ -372,33 +371,25 @@ class TarsGenerateCommand extends Command
     }
 
     /**
-     * @param array<array-key, mixed> $options
+     * servant 的 tars 定义目录（相对于项目根目录），include 合并使用该目录。
      *
-     * @return string[]
+     * @param array<array-key, mixed> $options
      */
-    private function collectOutputDirs(array $options, string $psr4Path): array
+    private function servantTarsPath(array $options): string
     {
-        $dirs = [];
-        foreach (['client', 'servant', 'jsonrpc'] as $type) {
-            $configList = $options[$type] ?? [];
-            if (!is_array($configList)) {
-                continue;
-            }
-            $configs = isset($configList[0]) && is_array($configList[0]) ? $configList : [$configList];
-            foreach ($configs as $config) {
-                if (!is_array($config)) {
-                    continue;
-                }
-                $tarsPath = $config['tars_path'] ?? self::TARS_FILE_PATH.'/'.$type;
-                if (!is_string($tarsPath) || !is_dir($tarsPath)) {
-                    continue;
-                }
-                $outputDir = $config['output'] ?? $psr4Path;
-                $dirs[] = is_string($outputDir) ? $outputDir : $psr4Path;
-            }
+        $config = $options['servant'] ?? [];
+        if (is_array($config) && isset($config[0]) && is_array($config[0])) {
+            $config = $config[0];
+        }
+        $path = is_array($config) ? ($config['tars_path'] ?? null) : null;
+        if (!is_string($path) || '' === $path) {
+            return self::TARS_FILE_PATH.'/servant';
+        }
+        if ('servant' === $path && !is_dir($path)) {
+            return self::TARS_FILE_PATH.'/servant';
         }
 
-        return array_values(array_unique($dirs));
+        return $path;
     }
 
     private function normalizePath(string $path): string
